@@ -14,3 +14,8 @@ binding = "ASSETS"
 # injection) applies to static HTML too — replicating Pages behaviour. The compiled worker
 # calls env.ASSETS internally for the static body.
 run_worker_first = true
+
+# To test on a custom domain, add a route here once the zone is on Cloudflare, e.g.:
+#   [[routes]]
+#   pattern = "test.ocoabay.com"   # or a subdomain of a zone already on your Cloudflare
+#   custom_domain = true
