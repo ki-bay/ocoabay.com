@@ -2,9 +2,10 @@ name = "ocoabay-cron"
 main = "src/index.js"
 compatibility_date = "2024-09-01"
 
-# Point at staging now; change to https://ocoabay.com after DNS cutover.
+# Point at the WORKER (Pages Functions don't run live on this account); change to
+# https://ocoabay.com after DNS cutover to the Worker.
 [vars]
-TARGET_BASE = "https://ocoabay-clone.pages.dev"
+TARGET_BASE = "https://ocoabay.sweet-math-09d2.workers.dev"
 
 # Schedules (UTC). DR is UTC-4.
 #  every 15 min : holds-sweeper + attendance-replay
