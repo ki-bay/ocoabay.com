@@ -18,8 +18,9 @@ def check(n, c, x=""):
     global P, F; ok = bool(c)
     print(("  PASS " if ok else "  FAIL ") + n + ("" if ok else "  <<< " + str(x)[:140]))
     P += 1 if ok else 0; F += 0 if ok else 1
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 def req(p, m="GET", d=None, tok=False, raw=False):
-    h = {"Content-Type": "application/json"}
+    h = {"Content-Type": "application/json", "User-Agent": UA}
     if tok: h["Authorization"] = "Bearer " + TOKEN
     b = json.dumps(d).encode() if d is not None else None
     r = urllib.request.Request(BASE + p, method=m, headers=h, data=b)
