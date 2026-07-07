@@ -1,6 +1,8 @@
 /* OcoaBay chat widget */
 #ocoa-chat-btn{position:fixed;right:20px;bottom:20px;z-index:99998;width:58px;height:58px;border-radius:50%;
-  background:#74181B;color:#fff;border:0;cursor:pointer;box-shadow:0 6px 20px rgba(116,24,27,.35);font-size:26px;line-height:1}
+  background:#74181B;color:#fff;border:0;cursor:pointer;box-shadow:0 6px 20px rgba(116,24,27,.35);
+  display:flex;align-items:center;justify-content:center;padding:0}
+#ocoa-chat-btn svg{display:block;width:30px;height:30px;fill:#fff}
 #ocoa-chat-btn:hover{background:#5a1316}
 #ocoa-chat{position:fixed;right:20px;bottom:20px;z-index:99999;width:360px;max-width:calc(100vw - 32px);height:520px;max-height:calc(100vh - 40px);
   background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:none;flex-direction:column;overflow:hidden;font-family:Georgia,serif}
