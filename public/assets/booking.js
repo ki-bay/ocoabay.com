@@ -96,11 +96,11 @@
   var IMG = "/wp-content/uploads/2025/06/";
   var CATALOG = [
     { slug: "wine-tour", en: "Wine Tour Experience", es: "Experiencia Tour de Vinos", price: 6500, img: IMG + "Wine-Tour-Tasting-01.webp",
-      den: "90-min guided tasting + electric-car vineyard & bodega tour.", des: "Cata guiada de 90 min + recorrido en carro eléctrico por viñedos y bodega." },
+      den: "90-min guided tasting + electric-car vineyard tour", des: "Cata guiada de 90 min + tour en carro eléctrico" },
     { slug: "full-experience", en: "Full OcoaBay Experience", es: "Experiencia Completa OcoaBay", price: 14500, img: IMG + "full-experiences.jpg",
-      den: "Wine Tour + welcome toast + 3-course wood-oven menu + pool & Club House.", des: "Tour de Vinos + brindis + menú de 3 tiempos al horno de leña + piscina y Club House." },
+      den: "Wine tour + 3-course wood-oven lunch + pool", des: "Tour de vinos + almuerzo de 3 tiempos + piscina" },
     { slug: "club-house", en: "OcoaBay Club House", es: "OcoaBay Club House", price: 0, img: IMG + "Beach-Pool.webp",
-      den: "À-la-carte farm-to-table dining + pool & Club House (pay on-site).", des: "Comida à la carte de la granja a la mesa + piscina y Club House (pago en el lugar)." },
+      den: "À-la-carte dining + pool (pay on-site)", des: "Comida à la carte + piscina (pago en sitio)" },
   ];
 
   function loadService(svc) {
