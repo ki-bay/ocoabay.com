@@ -1,57 +1,134 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>OcoaBay Admin — Orders</title>
+<title>OcoaBay Admin</title>
 <style>
-body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#faf7f4;color:#2b1a12}
-header{background:#6b3f2a;color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
-main{max-width:1100px;margin:24px auto;padding:0 16px}
+:root{--ocoa:#74181B;--ocoa-d:#5a1316;--soft:#f6ecec;--bg:#faf7f5;--ink:#212121;--muted:#7a7068;--line:#ece2e2}
+*{box-sizing:border-box}
+body{font-family:'Barlow',-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+header{background:var(--ocoa);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+header strong{font-size:18px;letter-spacing:.01em;text-transform:uppercase}
+header .who{font-size:13px;opacity:.85}
+header button.logout{background:rgba(255,255,255,.15);color:#fff;border:0;padding:6px 12px;border-radius:6px;font-size:13px;cursor:pointer}
+main{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
+
+/* login card */
+.login-wrap{max-width:380px;margin:60px auto;padding:0 16px}
+.login-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:32px 28px;box-shadow:0 6px 24px rgba(116,24,27,.08);text-align:center}
+.login-card h2{margin:0 0 8px;font-size:22px;color:var(--ink)}
+.login-card p{color:var(--muted);font-size:14px;margin:0 0 20px}
+.login-card input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;font-family:inherit;margin-bottom:12px}
+.login-card button{width:100%;background:var(--ocoa);color:#fff;border:0;padding:13px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+.login-card button:hover{background:var(--ocoa-d)}
+.login-note{font-size:12px;color:var(--muted);margin-top:16px}
+.login-note a{color:var(--ocoa)}
+#login-adv{display:none}
+
+/* tabs — horizontal scroll on mobile instead of wrapping/breaking */
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:18px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.tabs button{flex:0 0 auto;background:#fff;color:var(--ink);border:1px solid var(--line);padding:9px 16px;border-radius:20px;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button.active{background:var(--ocoa);color:#fff;border-color:var(--ocoa)}
+
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.stat{background:#fff;border-radius:10px;padding:14px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
-th,td{padding:12px;border-bottom:1px solid #f0ece8;text-align:left;font-size:14px}
-select,input{padding:6px;border:1px solid #ddd;border-radius:6px}
-.tok{padding:8px;border:1px solid #ddd;border-radius:6px;width:280px}
-button{background:#6b3f2a;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer}
-code{background:#f3ede8;padding:2px 6px;border-radius:4px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:120px}
+.stat strong{font-size:20px;display:block;color:var(--ocoa)}
+.stat small{color:var(--muted)}
+
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.tablewrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{background:var(--soft);color:var(--ocoa-d);font-size:12px;text-transform:uppercase;letter-spacing:.03em;text-align:left;padding:10px 12px}
+td{padding:11px 12px;border-top:1px solid var(--line);font-size:14px;vertical-align:top}
+tr:hover td{background:#fcfafa}
+select,input,textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px}
+.tok{padding:10px;border:1px solid var(--line);border-radius:8px;width:100%;font-family:inherit}
+button.btn{background:var(--ocoa);color:#fff;border:0;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+button.btn:hover{background:var(--ocoa-d)}
+code{background:var(--soft);padding:2px 6px;border-radius:4px;font-size:12.5px}
+.err{color:#a01a1f;margin-top:10px;font-size:14px}
+.ok-msg{color:#1a7a3c}
+label{font-size:13px;color:var(--muted);font-weight:600}
+@media(max-width:600px){
+  header strong{font-size:16px}
+  .card{padding:14px}
+}
+/* orders queue: reflow into cards on mobile instead of a squeezed table */
+@media(max-width:680px){
+  #orders thead{display:none}
+  #orders, #orders tbody, #orders tr, #orders td{display:block;width:100%}
+  .tablewrap:has(#orders){overflow-x:visible;background:transparent;border:0;border-radius:0}
+  #orders tr{margin-bottom:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  #orders td{border:0;padding:6px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px}
+  #orders td::before{content:attr(data-label);font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;flex:0 0 auto}
+  #orders td select,#orders td input{max-width:60%}
+}
+.pick-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
+.pick-row.picked{background:var(--soft)}
+.pick-row img{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:0 0 auto;background:var(--soft)}
+.pick-row .pick-check{width:24px;height:24px;border-radius:6px;border:2px solid var(--line);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
+.pick-row.picked .pick-check{background:#1a7a3c;border-color:#1a7a3c}
+.pick-row .pick-name{flex:1;font-size:14.5px}
+.copy-btn{background:var(--soft);color:var(--ocoa-d);border:1px solid var(--line);padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;margin-left:8px}
 </style></head>
 <body>
-<header><strong>OcoaBay Admin</strong><span id="who"></span></header>
+<header><strong>OcoaBay Admin</strong><span><span class="who" id="who"></span> <button class="logout" id="logout-btn" onclick="logout()" style="display:none">Sign out</button></span></header>
 <main>
-  <div id="login"><h2>Admin access</h2><p>Enter the admin token (set as <code>ADMIN_TOKEN</code> in Cloudflare).</p>
-    <input class="tok" id="tok" type="password" placeholder="Admin token"> <button onclick="save()">Enter</button>
-    <div id="err" style="color:#b00;margin-top:10px"></div></div>
+  <div id="login" class="login-wrap">
+    <div class="login-card">
+      <h2>Admin sign-in</h2>
+      <p>Enter your email — we'll send you a secure sign-in link.</p>
+      <input id="login-email" type="email" placeholder="cs@ocoabay.com" autocomplete="email">
+      <button class="btn" onclick="requestLink()">Send sign-in link</button>
+      <div id="login-msg" class="err"></div>
+      <div class="login-note"><a href="#" onclick="document.getElementById('login-adv').style.display='block';this.style.display='none';return false">Have an admin token instead?</a></div>
+      <div id="login-adv">
+        <input class="tok" id="tok" type="password" placeholder="Admin token" style="margin-top:12px">
+        <button class="btn" onclick="save()" style="margin-top:10px">Enter with token</button>
+      </div>
+    </div>
+  </div>
   <div id="app" style="display:none">
-    <div style="margin-bottom:16px"><button onclick="show('orders')" id="tab-orders">Orders</button>
-      <button onclick="show('bookings')" id="tab-bookings" style="background:#8a7a6f">Bookings</button>
-      <button onclick="show('avail')" id="tab-avail" style="background:#8a7a6f">Availability</button>
-      <button onclick="show('convos')" id="tab-convos" style="background:#8a7a6f">Conversations</button>
-      <button onclick="show('resv')" id="tab-resv" style="background:#8a7a6f">Reservations</button>
-      <button onclick="show('newbk')" id="tab-newbk" style="background:#8a7a6f">New Booking</button>
-      <button onclick="show('attend')" id="tab-attend" style="background:#8a7a6f">Attendance</button>
-      <button onclick="show('export')" id="tab-export" style="background:#8a7a6f">Export</button></div>
+    <div class="tabs">
+      <button onclick="show('orders')" id="tab-orders">Shop Orders</button>
+      <button onclick="show('bookings')" id="tab-bookings">Bookings</button>
+      <button onclick="show('avail')" id="tab-avail">Availability</button>
+      <button onclick="show('convos')" id="tab-convos">Conversations</button>
+      <button onclick="show('resv')" id="tab-resv">Reservations</button>
+      <button onclick="show('newbk')" id="tab-newbk">New Booking</button>
+      <button onclick="show('attend')" id="tab-attend">Attendance</button>
+      <button onclick="show('export')" id="tab-export">Export</button>
+    </div>
     <div id="view-orders">
       <div class="stats" id="stats"></div>
-      <table id="orders"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>Tracking</th></tr></thead><tbody></tbody></table>
+      <div class="card" style="padding:12px 16px;margin-bottom:12px">
+        <input id="order-search" placeholder="Search by order id, customer name, email, or tracking #…" style="width:100%;max-width:440px" oninput="renderOrders()">
+      </div>
+      <div class="tablewrap"><table id="orders"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>Tracking</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div id="order-detail"></div>
     </div>
     <div id="view-resv" style="display:none">
-      <table id="resv"><thead><tr><th>Date</th><th>Experience</th><th>Guest</th><th>Arrival</th><th>People</th><th>Requests</th><th>Status</th></tr></thead><tbody></tbody></table>
+      <div class="tablewrap"><table id="resv"><thead><tr><th>Date</th><th>Experience</th><th>Guest</th><th>Arrival</th><th>People</th><th>Requests</th><th>Status</th></tr></thead><tbody></tbody></table></div>
     </div>
     <div id="view-bookings" style="display:none">
-      <table id="bookings"><thead><tr><th>Booked</th><th>Service</th><th>Guest</th><th>When</th><th>People</th><th>Total</th><th>Payment</th><th>State</th></tr></thead><tbody></tbody></table>
+      <div class="tablewrap"><table id="bookings"><thead><tr><th>Booked</th><th>Service</th><th>Guest</th><th>When</th><th>People</th><th>Total</th><th>Payment</th><th>State</th></tr></thead><tbody></tbody></table></div>
     </div>
     <div id="view-avail" style="display:none">
-      <div style="margin-bottom:12px"><label>Service: <select id="avail-svc" onchange="loadAvail()"></select></label></div>
-      <table id="avail"><thead><tr><th>When</th><th>Service</th><th>Slot</th><th>Cap</th><th>Booked</th><th>Held</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="card"><label>Service <select id="avail-svc" onchange="loadAvail()"></select></label></div>
+      <div class="tablewrap"><table id="avail"><thead><tr><th>When</th><th>Service</th><th>Slot</th><th>Cap</th><th>Booked</th><th>Held</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
     <div id="view-convos" style="display:none">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-        <table id="convos"><thead><tr><th>Channel</th><th>Status</th><th>Last message</th><th>Msgs</th><th></th></tr></thead><tbody></tbody></table>
-        <div id="convo-thread" style="background:#fff;border-radius:10px;padding:14px;max-height:60vh;overflow:auto"><em>Select a conversation.</em></div>
+      <div class="tabs" style="margin-bottom:10px">
+        <button onclick="convoFilter('open')" id="cf-open" class="active">Open</button>
+        <button onclick="convoFilter('closed')" id="cf-closed">History</button>
+        <button onclick="convoFilter('whatsapp')" id="cf-whatsapp">WhatsApp</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr;gap:16px" id="convo-grid">
+        <div class="tablewrap"><table id="convos"><thead><tr><th>Contact</th><th>Channel</th><th>Status</th><th>Last message</th><th>Msgs</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div id="convo-thread" class="card" style="max-height:60vh;overflow:auto"><em>Select a conversation.</em></div>
       </div>
     </div>
     <div id="view-newbk" style="display:none">
-      <div style="background:#fff;border-radius:10px;padding:18px;max-width:680px">
+      <div class="card" style="max-width:680px">
         <h3 style="margin-top:0">Create a booking for a customer</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <label>Service<br><select id="cs-svc" onchange="csOnSvc()" style="width:100%"></select></label>
@@ -64,25 +141,27 @@ code{background:#f3ede8;padding:2px 6px;border-radius:4px}
           <label>Phone<br><input id="cs-phone" style="width:100%"></label>
         </div>
         <div id="cs-fields" style="margin-top:12px"></div>
-        <button onclick="csSubmit()" style="margin-top:14px">Check availability &amp; send payment link</button>
+        <button class="btn" onclick="csSubmit()" style="margin-top:14px">Check availability &amp; send payment link</button>
         <div id="cs-result" style="margin-top:14px"></div>
       </div>
     </div>
     <div id="view-attend" style="display:none">
-      <div style="margin-bottom:12px">
+      <div class="card">
         From <input type="date" id="att-from"> To <input type="date" id="att-to">
-        <button onclick="loadAttendance()">Load</button>
-        <span id="att-note" style="color:#777;font-size:13px;margin-left:10px"></span>
+        <button class="btn" onclick="loadAttendance()">Load</button>
+        <span id="att-note" style="color:var(--muted);font-size:13px;margin-left:10px"></span>
       </div>
-      <table id="attend"><thead><tr><th>Employee (device id)</th><th>Days</th><th>Total hrs</th><th>Regular</th><th>Overtime</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="tablewrap"><table id="attend"><thead><tr><th>Employee (device id)</th><th>Days</th><th>Total hrs</th><th>Regular</th><th>Overtime</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="att-detail" style="margin-top:14px"></div>
-      <p style="color:#777;font-size:13px;margin-top:10px">Hours are paired from biometric scan-in/scan-out. Overtime = hours beyond 44/week (DR legal). The device id maps to the Odoo employee (field <code>barcode</code>).</p>
+      <p style="color:var(--muted);font-size:13px;margin-top:10px">Hours are paired from biometric scan-in/scan-out. Overtime = hours beyond 44/week (DR legal). The device id maps to the Odoo employee (field <code>barcode</code>).</p>
     </div>
     <div id="view-export" style="display:none">
-      <p>Download data as CSV (for CRM import / analysis):</p>
-      <p><button onclick="exportCsv('customers')">Customers</button>
-         <button onclick="exportCsv('reservations')">Reservations</button>
-         <button onclick="exportCsv('orders')">Orders</button></p>
+      <div class="card">
+        <p>Download data as CSV (for CRM import / analysis):</p>
+        <p><button class="btn" onclick="exportCsv('customers')">Customers</button>
+           <button class="btn" onclick="exportCsv('reservations')">Reservations</button>
+           <button class="btn" onclick="exportCsv('orders')">Orders</button></p>
+      </div>
     </div>
   </div>
 </main>
@@ -91,27 +170,153 @@ var TOK = localStorage.getItem('ocoa_admin')||'';
 function hdr(){return {'Authorization':'Bearer '+TOK,'Content-Type':'application/json'}}
 function money(c,cur){return new Intl.NumberFormat('en-US',{style:'currency',currency:cur||'USD'}).format((c||0)/100)}
 function save(){TOK=document.getElementById('tok').value.trim();localStorage.setItem('ocoa_admin',TOK);load()}
+function logout(){TOK='';localStorage.removeItem('ocoa_admin');location.reload()}
+function requestLink(){
+  var email=document.getElementById('login-email').value.trim(); var msg=document.getElementById('login-msg');
+  if(!email){msg.textContent='Enter your email.';return}
+  msg.className='ok-msg'; msg.textContent='Sending…';
+  fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email})})
+    .then(function(r){return r.json()}).then(function(d){msg.className='ok-msg';msg.textContent=d.message||'Check your email for a sign-in link.'})
+    .catch(function(){msg.className='err';msg.textContent='Network error.'});
+}
+function checkLoginToken(){
+  var p=new URLSearchParams(location.search); var lt=p.get('login_token');
+  if(!lt) return false;
+  history.replaceState(null,'',location.pathname);
+  document.getElementById('login-msg').className='ok-msg'; document.getElementById('login-msg').textContent='Signing you in…';
+  fetch('/api/admin/login?token='+encodeURIComponent(lt)).then(function(r){return r.json()}).then(function(d){
+    if(!d.ok){document.getElementById('login-msg').className='err';document.getElementById('login-msg').textContent=d.error||'Link invalid or expired.';return}
+    TOK=d.admin_token; localStorage.setItem('ocoa_admin',TOK); load();
+  }).catch(function(){document.getElementById('login-msg').className='err';document.getElementById('login-msg').textContent='Network error.'});
+  return true;
+}
+var ORDERS={}, ORDER_OPEN=null, ORDER_STATUSES=[];
 function load(){
   fetch('/api/admin?view=orders',{headers:hdr()}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
     document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';
+    document.getElementById('logout-btn').style.display='inline-block';
     document.getElementById('stats').innerHTML=d.stats.map(function(s){return '<div class="stat"><strong>'+s.n+'</strong> '+s.status.replace('_',' ')+'<br><small>'+money(s.rev)+'</small></div>'}).join('');
-    var tb=document.querySelector('#orders tbody');
-    tb.innerHTML=d.orders.map(function(o){
-      var opts=d.statuses.map(function(s){return '<option '+(s===o.status?'selected':'')+'>'+s+'</option>'}).join('');
-      return '<tr><td><code>'+String(o.id).slice(0,8)+'</code></td><td>'+new Date(o.created_at).toLocaleDateString()+
-        '</td><td>'+(o.name||'')+'<br><small>'+o.email+'</small></td><td>'+money(o.total_cents,o.currency)+
-        '</td><td><select onchange="setStatus(\''+o.id+'\',this.value)">'+opts+'</select></td>'+
-        '<td><input value="'+(o.tracking||'')+'" onblur="setTrack(\''+o.id+'\',this.value)" placeholder="tracking #"></td></tr>';
-    }).join('');
-  }).catch(function(){document.getElementById('err').textContent='Invalid token.'});
+    ORDERS={}; (d.orders||[]).forEach(function(o){ORDERS[o.id]=o;});
+    ORDER_STATUSES=d.statuses;
+    renderOrders();
+    show('orders');
+  }).catch(function(){document.getElementById('login-msg').className='err';document.getElementById('login-msg').textContent='Sign-in expired or invalid.'});
 }
-function setStatus(id,status){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'status',id:id,status:status})})}
-function setTrack(id,tracking){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'tracking',id:id,tracking:tracking})})}
+function renderOrders(){
+  var box=document.getElementById('order-search');
+  var q=(box&&box.value||'').trim().toLowerCase();
+  var list=Object.values(ORDERS).filter(function(o){
+    if(!q)return true;
+    return String(o.id).toLowerCase().indexOf(q)>-1 || (o.name||'').toLowerCase().indexOf(q)>-1 ||
+      (o.email||'').toLowerCase().indexOf(q)>-1 || (o.tracking||'').toLowerCase().indexOf(q)>-1;
+  });
+  var tb=document.querySelector('#orders tbody');
+  tb.innerHTML=list.map(function(o){
+    var opts=ORDER_STATUSES.map(function(s){return '<option '+(s===o.status?'selected':'')+'>'+s+'</option>'}).join('');
+    var paid=o.paid_at?'<br><small class="ok-msg">Paid '+new Date(o.paid_at).toLocaleDateString()+'</small>':(o.payment_intent?'':'<br><small style="color:#a01a1f">Awaiting payment</small>');
+    return '<tr><td data-label="Order"><code>'+String(o.id).slice(0,8)+'</code>'+paid+'</td><td data-label="Date">'+new Date(o.created_at).toLocaleDateString()+
+      '</td><td data-label="Customer">'+(o.name||'')+'<br><small>'+o.email+'</small></td><td data-label="Total">'+money(o.total_cents,o.currency)+
+      '</td><td data-label="Status"><select onchange="setStatus(\''+o.id+'\',this.value)">'+opts+'</select></td>'+
+      '<td data-label="Tracking"><input value="'+(o.tracking||'')+'" onblur="setTrack(\''+o.id+'\',this.value)" placeholder="tracking #"></td>'+
+      '<td data-label=""><button class="btn" onclick="orderDetail(\''+o.id+'\')">Details</button></td></tr>';
+  }).join('')||'<tr><td colspan=7>'+(q?'No orders match your search.':'No orders yet.')+'</td></tr>';
+}
+function setStatus(id,status){
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'status',id:id,status:status})})
+    .then(function(r){return r.json()}).then(function(d){
+      if(status==='refunded'){
+        if(d.refund&&d.refund.issued){alert('Stripe refund issued successfully.');}
+        else{alert('Status set to "refunded", but no Stripe refund was actually issued: '+(d.refund?d.refund.reason:'unknown error')+'. Check manually.');}
+      }
+    });
+  if(ORDERS[id])ORDERS[id].status=status;
+}
+function setTrack(id,tracking){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'tracking',id:id,tracking:tracking})}); if(ORDERS[id])ORDERS[id].tracking=tracking;}
+var FULFILL_LABELS={pickup_ocoabay:'Pickup — OcoaBay',pickup_santo_domingo:'Pickup — Santo Domingo (Paseo de los Locutores)',customer_messenger:"Customer's own messenger",bm_cargo:'BM Cargo (shipped)'};
+var PKG_SIZES=['Small','Medium','Large','X-Large','XXL'];
+function addrText(o){
+  var ship=o.shipping||{};
+  return [o.name,ship.address,ship.city,ship.country,(o.phone||ship.phone)].filter(Boolean).join('\n');
+}
+function copyAddress(id){
+  var o=ORDERS[id]; if(!o)return;
+  navigator.clipboard.writeText(addrText(o)).then(function(){
+    var b=document.getElementById('copy-addr-btn'); if(b){var t=b.textContent;b.textContent='Copied!';setTimeout(function(){b.textContent=t},1500)}
+  });
+}
+function pickItem(orderId,productId,picked){
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'pick_item',id:orderId,product_id:productId,picked:picked})})
+    .then(function(r){return r.json()}).then(function(d){ if(d.ok){ORDERS[orderId].picked_items=d.picked_items; orderDetail(orderId,true);} });
+}
+function setFulfillment(id,method,size){
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'fulfillment',id:id,fulfillment_method:method,package_size:size})});
+  if(ORDERS[id]){ORDERS[id].fulfillment_method=method;ORDERS[id].package_size=size;}
+  orderDetail(id,true);
+}
+function orderDetail(id,forceOpen){
+  var el=document.getElementById('order-detail');
+  if(ORDER_OPEN===id && !forceOpen){el.innerHTML='';ORDER_OPEN=null;return;}
+  ORDER_OPEN=id; var o=ORDERS[id]; if(!o){el.innerHTML='';return;}
+  var ship=o.shipping||{};
+  var picked=o.picked_items||[];
+  var items=(o.items||[]).map(function(l){return '<tr><td>'+l.name+' × '+l.qty+'</td><td align="right">'+money(l.line_total_cents,o.currency)+'</td></tr>'}).join('');
+  var pickRows=(o.items||[]).map(function(l){
+    var isPicked=picked.indexOf(String(l.product_id))>=0;
+    return '<div class="pick-row'+(isPicked?' picked':'')+'" onclick="pickItem(\''+id+'\','+l.product_id+','+(!isPicked)+')">'+
+      '<div class="pick-check">'+(isPicked?'✓':'')+'</div>'+
+      (l.image?'<img src="'+l.image+'">':'')+
+      '<div class="pick-name">'+l.name+'<br><small style="color:var(--muted)">SKU '+(l.slug||l.product_id)+' · qty '+l.qty+'</small></div></div>';
+  }).join('');
+  var fm=o.fulfillment_method||'';
+  var fmOpts=Object.keys(FULFILL_LABELS).map(function(k){return '<option value="'+k+'" '+(k===fm?'selected':'')+'>'+FULFILL_LABELS[k]+'</option>'}).join('');
+  var pkgOpts=PKG_SIZES.map(function(s){return '<option '+(s===o.package_size?'selected':'')+'>'+s+'</option>'}).join('');
+  var paidBanner=o.paid_at?'<div class="stat" style="border-color:#1a7a3c"><span class="ok-msg"><strong>PAID</strong> via Stripe · '+new Date(o.paid_at).toLocaleDateString()+'</span></div>'
+    :(o.payment_intent?'<div class="stat" style="border-color:#c98a00">Payment pending</div>':'<div class="stat" style="border-color:#a01a1f">No online payment — arrange manually</div>');
+  el.innerHTML='<div class="card" style="margin-top:14px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">'+
+    '<h3 style="margin:0 0 8px">Order <code>'+String(o.id).slice(0,8)+'</code></h3>'+
+    '<button class="btn" onclick="printSlip(\''+id+'\')">Print packing slip</button></div>'+
+    '<div class="stats" style="margin-bottom:14px">'+paidBanner+'</div>'+
+    '<label>Picklist — tap each item as you pick it</label><div style="margin:8px 0 18px">'+pickRows+'</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px" id="order-detail-grid">'+
+    '<div><label>Items</label><table style="margin-top:6px">'+items+
+      '<tr><td>Subtotal</td><td align="right">'+money(o.subtotal_cents,o.currency)+'</td></tr>'+
+      (o.discount_cents?'<tr><td>Discount</td><td align="right">−'+money(o.discount_cents,o.currency)+'</td></tr>':'')+
+      '<tr><td>Shipping</td><td align="right">'+money(o.shipping_cents,o.currency)+'</td></tr>'+
+      '<tr><td>Tax</td><td align="right">'+money(o.tax_cents,o.currency)+'</td></tr>'+
+      '<tr><td><strong>Total</strong></td><td align="right"><strong>'+money(o.total_cents,o.currency)+'</strong></td></tr>'+
+      '</table></div>'+
+    '<div><label>Ship to <button class="copy-btn" id="copy-addr-btn" onclick="copyAddress(\''+id+'\')">Copy address</button></label>'+
+      '<p style="margin:6px 0">'+(o.name||'')+'<br>'+(ship.address||'<em>no address on file (pickup?)</em>')+
+      (ship.city?'<br>'+ship.city:'')+(ship.country?'<br>'+ship.country:'')+
+      (o.phone||ship.phone?'<br>'+(o.phone||ship.phone):'')+'</p>'+
+      (o.notes?'<label>Customer notes</label><p style="margin:6px 0">'+o.notes+'</p>':'')+
+      '</div></div>'+
+    '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">'+
+      '<label>Fulfillment method</label><br>'+
+      '<select style="margin-top:6px" onchange="setFulfillment(\''+id+'\',this.value,document.getElementById(\'pkg-size-sel\')?document.getElementById(\'pkg-size-sel\').value:null)">'+
+      '<option value="">— select —</option>'+fmOpts+'</select>'+
+      (fm==='bm_cargo'?' <select id="pkg-size-sel" style="margin-top:6px" onchange="setFulfillment(\''+id+'\',\''+fm+'\',this.value)"><option value="">Box size</option>'+pkgOpts+'</select>'+
+        '<p style="font-size:12px;color:var(--muted);margin-top:6px">BM Cargo has no online rate API — call/visit a branch for the actual quote (starts ~RD$195, by weight/volume). Record the cost as the tracking/reference note above once booked.</p>':'')+
+      '</div></div>';
+}
+function printSlip(id){
+  var o=ORDERS[id]; if(!o)return; var ship=o.shipping||{};
+  var items=(o.items||[]).map(function(l){return '<tr><td style="padding:6px 0;border-bottom:1px solid #eee">'+l.name+'</td><td style="text-align:right;padding:6px 0;border-bottom:1px solid #eee">'+l.qty+'</td></tr>'}).join('');
+  var w=window.open('','_blank');
+  w.document.write('<html><head><title>Packing slip — '+String(o.id).slice(0,8)+'</title><style>body{font-family:Barlow,-apple-system,sans-serif;max-width:480px;margin:40px auto;color:#212121}h2{color:#74181B}table{width:100%;border-collapse:collapse}</style></head><body>'+
+    '<h2>OcoaBay — Packing Slip</h2><p>Order <strong>'+String(o.id).slice(0,8)+'</strong> · '+new Date(o.created_at).toLocaleDateString()+'</p>'+
+    '<p><strong>Ship to:</strong><br>'+(o.name||'')+'<br>'+(ship.address||'')+(ship.city?'<br>'+ship.city:'')+(ship.country?'<br>'+ship.country:'')+(o.phone?'<br>'+o.phone:'')+'</p>'+
+    '<table><thead><tr><th style="text-align:left">Item</th><th style="text-align:right">Qty</th></tr></thead><tbody>'+items+'</tbody></table>'+
+    (o.notes?'<p><strong>Notes:</strong> '+o.notes+'</p>':'')+
+    '<script>window.print()<\/script></body></html>');
+  w.document.close();
+}
 function show(v){
   var views={orders:'view-orders',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export'};
   for(var k in views){
     document.getElementById(views[k]).style.display=(k===v?'block':'none');
-    document.getElementById('tab-'+k).style.background=(k===v?'#6b3f2a':'#8a7a6f');
+    document.getElementById('tab-'+k).className=(k===v?'active':'');
   }
   if(v==='resv')loadResv();
   if(v==='bookings')loadBookings();
@@ -131,7 +336,7 @@ function loadAttendance(){
     tb.innerHTML=(d.employees||[]).map(function(e){
       var ot=e.overtime_hours>0?'<strong style="color:#a01a1f">'+e.overtime_hours+'</strong>':e.overtime_hours;
       var st=e.open_punch?'<span style="color:#c80">clocked in</span>':'OK';
-      return '<tr><td>'+e.device_user_id+'</td><td>'+e.days+'</td><td>'+e.total_hours+'</td><td>'+e.regular_hours+'</td><td>'+ot+'</td><td>'+st+'</td><td><button onclick="attDetail(\''+e.device_user_id+'\')">days</button></td></tr>';
+      return '<tr><td>'+e.device_user_id+'</td><td>'+e.days+'</td><td>'+e.total_hours+'</td><td>'+e.regular_hours+'</td><td>'+ot+'</td><td>'+st+'</td><td><button class="btn" onclick="attDetail(\''+e.device_user_id+'\')">days</button></td></tr>';
     }).join('')||'<tr><td colspan=7>No attendance in range yet. Punches arrive automatically from the biometric terminal.</td></tr>';
     document.getElementById('att-detail').innerHTML='';
   });
@@ -140,17 +345,43 @@ function attDetail(uid){
   var e=ATT[uid]; if(!e)return;
   var tt=function(iso){return new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/Santo_Domingo',hour:'2-digit',minute:'2-digit'})};
   var rows=(e.pairs||[]).map(function(p){return '<tr><td>'+p.date+'</td><td>'+tt(p.in)+'</td><td>'+tt(p.out)+'</td><td>'+p.hours+'</td></tr>'}).join('');
-  document.getElementById('att-detail').innerHTML='<h3 style="margin:8px 0">'+uid+' — scan pairs</h3><table><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Hours</th></tr></thead><tbody>'+(rows||'<tr><td colspan=4>No completed pairs.</td></tr>')+'</tbody></table>';
+  document.getElementById('att-detail').innerHTML='<h3 style="margin:8px 0">'+uid+' — scan pairs</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Hours</th></tr></thead><tbody>'+(rows||'<tr><td colspan=4>No completed pairs.</td></tr>')+'</tbody></table></div>';
 }
+var CONVOS=[], CONVO_TAB='open';
 function loadConvos(){
   fetch('/api/admin?view=conversations',{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
-    var tb=document.querySelector('#convos tbody');
-    tb.innerHTML=(d.conversations||[]).map(function(c){
-      var hl=c.status==='handoff'?' style="background:#fff4e8"':'';
-      return '<tr'+hl+'><td>'+c.channel+'</td><td>'+c.status+'</td><td><small>'+(c.last_user||'').slice(0,40)+'</small></td><td>'+c.msgs+
-        '</td><td><button onclick="viewConvo(\''+c.id+'\')">View</button>'+(c.status!=='closed'?' <button onclick="closeConvo(\''+c.id+'\')">Close</button>':'')+'</td></tr>';
-    }).join('')||'<tr><td colspan=5>No conversations.</td></tr>';
+    CONVOS=d.conversations||[];
+    renderConvos();
   });
+}
+function convoFilter(tab){
+  CONVO_TAB=tab;
+  document.getElementById('cf-open').className=tab==='open'?'active':'';
+  document.getElementById('cf-closed').className=tab==='closed'?'active':'';
+  document.getElementById('cf-whatsapp').className=tab==='whatsapp'?'active':'';
+  document.getElementById('convo-thread').innerHTML='<em>Select a conversation.</em>'; CONV_ID=null;
+  renderConvos();
+}
+function renderConvos(){
+  var nonWa=CONVOS.filter(function(c){return c.channel!=='whatsapp'});
+  var open=nonWa.filter(function(c){return c.status!=='closed'});
+  var closed=nonWa.filter(function(c){return c.status==='closed'});
+  var whatsapp=CONVOS.filter(function(c){return c.channel==='whatsapp'});
+  document.getElementById('cf-open').textContent='Open ('+open.length+')';
+  document.getElementById('cf-closed').textContent='History ('+closed.length+')';
+  document.getElementById('cf-whatsapp').textContent='WhatsApp ('+whatsapp.length+')';
+  var list=CONVO_TAB==='closed'?closed:(CONVO_TAB==='whatsapp'?whatsapp:open);
+  var tb=document.querySelector('#convos tbody');
+  tb.innerHTML=list.map(function(c){
+    var hl=c.status==='handoff'?' style="background:#fff4e8"':'';
+    var contact=c.customer_name||c.customer_email?((c.customer_name||'')+(c.customer_email?'<br><small>'+c.customer_email+(c.customer_phone?' · '+c.customer_phone:'')+'</small>':'')):(c.external_id?c.external_id:'<small style="color:var(--muted)">not registered</small>');
+    if(c.reference)contact+='<br><small style="color:var(--ocoa)">'+c.reference+'</small>';
+    // Action is decided per-row by that row's own status now, not the tab — the WhatsApp tab
+    // mixes open and closed conversations together in one list, unlike Open/History.
+    var actionBtn=c.status==='closed'?'<button class="btn" onclick="reopenConvo(\''+c.id+'\')" style="background:#8a7a6f">Reopen</button>':'<button class="btn" onclick="closeConvo(\''+c.id+'\')">Mark done</button>';
+    return '<tr'+hl+'><td>'+contact+'</td><td>'+c.channel+'</td><td>'+c.status+'</td><td><small>'+(c.last_user||'').slice(0,40)+'</small></td><td>'+c.msgs+
+      '</td><td><button class="btn" onclick="viewConvo(\''+c.id+'\')">View</button> '+actionBtn+'</td></tr>';
+  }).join('')||'<tr><td colspan=6>'+(CONVO_TAB==='closed'?'No completed conversations yet.':(CONVO_TAB==='whatsapp'?'No WhatsApp conversations yet.':'No open conversations.'))+'</td></tr>';
 }
 var CONV_ID=null;
 function viewConvo(id){
@@ -161,17 +392,31 @@ function viewConvo(id){
       var label=m.role==='agent_human'?'you':m.role;
       return '<p style="margin:6px 0"><strong style="color:'+who+'">'+label+':</strong> '+(m.content||'').replace(/</g,'&lt;')+'</p>';
     }).join('')||'<em>No messages.</em>';
-    document.getElementById('convo-thread').innerHTML=thread+
-      '<div style="margin-top:12px;border-top:1px solid #eee;padding-top:10px">'+
-      '<textarea id="reply-text" rows="2" style="width:100%;box-sizing:border-box" placeholder="Reply to the customer (sends via their channel)…"></textarea>'+
-      '<button onclick="sendReply()" style="margin-top:6px">Send reply</button></div>';
+    var refBadge=d.reference?'<div style="margin-bottom:10px"><small style="background:var(--soft);color:var(--ocoa-d);padding:4px 10px;border-radius:20px;font-weight:600">'+d.reference+'</small></div>':'';
+    document.getElementById('convo-thread').innerHTML=refBadge+thread+
+      '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">'+
+      '<label>Reply — sends to the customer\'s email</label>'+
+      '<textarea id="reply-text" rows="2" style="width:100%;box-sizing:border-box;margin-top:4px" placeholder="Type your reply…"></textarea>'+
+      '<button class="btn" id="reply-btn" onclick="sendReply()" style="margin-top:6px">Send to customer</button>'+
+      '<div id="reply-status" style="margin-top:8px;font-size:13px"></div></div>';
   });
 }
 function sendReply(){
-  var t=(document.getElementById('reply-text').value||'').trim(); if(!t||!CONV_ID)return;
-  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'send_message',id:CONV_ID,text:t})}).then(function(r){return r.json()}).then(function(){viewConvo(CONV_ID);loadConvos();});
+  var box=document.getElementById('reply-text'), t=(box.value||'').trim(); if(!t||!CONV_ID)return;
+  var btn=document.getElementById('reply-btn'), status=document.getElementById('reply-status');
+  btn.disabled=true; btn.textContent='Sending…'; status.textContent=''; status.className='';
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'send_message',id:CONV_ID,text:t})})
+    .then(function(r){return r.json()}).then(function(d){
+      btn.disabled=false; btn.textContent='Send to customer';
+      if(d.error){ status.className='err'; status.textContent=d.error; return; }
+      if(d.delivered){ status.className='ok-msg'; status.textContent='Sent to '+(d.to||'customer')+'.'; box.value=''; }
+      else { status.className='err'; status.textContent=d.delivery_error||'Saved, but could not be delivered.'; }
+      loadConvos();
+      setTimeout(function(){ if(CONV_ID)viewConvo(CONV_ID); }, 1400); // let the confirmation be visible before the thread re-renders
+    }).catch(function(){ btn.disabled=false; btn.textContent='Send to customer'; status.className='err'; status.textContent='Network error — please try again.'; });
 }
 function closeConvo(id){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'conv_status',id:id,status:'closed'})}).then(function(){loadConvos()})}
+function reopenConvo(id){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'conv_status',id:id,status:'open'})}).then(function(){loadConvos()})}
 function exportCsv(type){
   fetch('/api/admin?view=export&type='+type,{headers:hdr()}).then(function(r){return r.blob()}).then(function(b){
     var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=type+'.csv';a.click();URL.revokeObjectURL(u);
@@ -224,9 +469,9 @@ function csSubmit(){
     language:document.getElementById('cs-lang').value,details:details};
   fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(d){
     if(!d.ok){res.innerHTML='<span style="color:#b00">'+(d.error||'Error')+'</span>';return;}
-    if(d.payment==='stripe')res.innerHTML='<div style="color:#2a7"><strong>Booked + payment link emailed to customer.</strong></div><p>Payment link: <a href="'+d.payment_url+'" target="_blank">'+d.payment_url+'</a></p>';
-    else if(d.payment==='none')res.innerHTML='<div style="color:#2a7"><strong>Club House reservation confirmed</strong> (pay on-site). Confirmation emailed.</div>';
-    else res.innerHTML='<div style="color:#2a7"><strong>Reservation created.</strong> No Stripe key set — sent customer an "arrange payment" email. Add Stripe to email a payment link.</div>';
+    if(d.payment==='stripe')res.innerHTML='<div class="ok-msg"><strong>Booked + payment link emailed to customer.</strong></div><p>Payment link: <a href="'+d.payment_url+'" target="_blank">'+d.payment_url+'</a></p>';
+    else if(d.payment==='none')res.innerHTML='<div class="ok-msg"><strong>Club House reservation confirmed</strong> (pay on-site). Confirmation emailed.</div>';
+    else res.innerHTML='<div class="ok-msg"><strong>Reservation created.</strong> No Stripe key set — sent customer an "arrange payment" email. Add Stripe to email a payment link.</div>';
     csOnSvc();
   }).catch(function(){res.textContent='Network error.';});
 }
@@ -237,9 +482,9 @@ function loadBookings(){
       var opts=d.states.map(function(s){return '<option '+(s===b.state?'selected':'')+'>'+s+'</option>'}).join('');
       var when=b.starts_at?new Date(b.starts_at).toLocaleString('en-US',{timeZone:'America/Santo_Domingo',dateStyle:'medium',timeStyle:'short'}):'-';
       var pay;
-      if(!b.pay_mode){ pay='<small style="color:#8a7a6f">on-site</small>'; }
+      if(!b.pay_mode){ pay='<small style="color:var(--muted)">on-site</small>'; }
       else if(b.balance_cents>0){ pay=(b.pay_mode==='deposit'?'Deposit ':'')+money(b.deposit_cents,'USD')+'<br><small style="color:#a01a1f">bal '+money(b.balance_cents,'USD')+(b.pay_currency==='DOP'?' (DOP)':'')+'</small>'; }
-      else { pay='<span style="color:#1a7a3c">Paid '+money(b.deposit_cents||b.total_cents,'USD')+'</span>'; }
+      else { pay='<span class="ok-msg">Paid '+money(b.deposit_cents||b.total_cents,'USD')+'</span>'; }
       return '<tr><td>'+new Date(b.created_at).toLocaleDateString()+'</td><td>'+(b.service||'')+'</td><td>'+(b.name||'')+
         '<br><small>'+b.email+(b.phone?' · '+b.phone:'')+'</small></td><td>'+when+'</td><td>'+(b.party_size||'-')+
         '</td><td>'+money(b.total_cents,'USD')+'</td><td>'+pay+'</td>'+
@@ -257,7 +502,7 @@ function loadAvail(){
     tb.innerHTML=(d.slots||[]).map(function(s){
       var when=new Date(s.starts_at).toLocaleString('en-US',{timeZone:'America/Santo_Domingo',dateStyle:'medium',timeStyle:'short'});
       var rem=Math.max(0,s.capacity-s.booked-s.held);
-      var btn=s.status==='blocked'?'<button onclick="toggleSlot(\''+s.id+'\',false)">Open</button>':'<button onclick="toggleSlot(\''+s.id+'\',true)" style="background:#8b2f2f">Block</button>';
+      var btn=s.status==='blocked'?'<button class="btn" onclick="toggleSlot(\''+s.id+'\',false)">Open</button>':'<button class="btn" style="background:#8b2f2f" onclick="toggleSlot(\''+s.id+'\',true)">Block</button>';
       return '<tr><td>'+when+'</td><td>'+s.slug+'</td><td>'+(s.label||'')+'</td><td>'+s.capacity+'</td><td>'+s.booked+'</td><td>'+s.held+'</td><td>'+s.status+' <small>('+rem+' left)</small></td><td>'+btn+'</td></tr>';
     }).join('')||'<tr><td colspan=8>No upcoming slots.</td></tr>';
   });
@@ -276,6 +521,6 @@ function loadResv(){
   });
 }
 function setResv(id,status){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'resv_status',id:id,status:status})})}
-if(TOK)load();
+if(!checkLoginToken() && TOK) load();
 </script>
 <script src="/assets/gallery.js" defer></script></body></html>

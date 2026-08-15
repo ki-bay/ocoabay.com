@@ -23,12 +23,12 @@ export async function onRequestPost(context) {
         ${Number.isFinite(people) ? people : null}, ${body.message || null}, ${JSON.stringify(body)})
       returning id`;
 
-    // Notify (no-op until RESEND_API_KEY set)
+    // Notify guest + staff (no-op until BREVO_API_KEY set)
     try {
-      const { sendEmail } = await import("../_lib/email.js");
-      await sendEmail(env, { to: email, subject: "Your OcoaBay reservation request",
-        html: `<div style="font-family:Georgia,serif"><h2 style="color:#6b3f2a">Thank you, ${name}!</h2>
-        <p>We received your request for <strong>${body.experience || "an experience"}</strong>${arrival ? ` on ${arrival}` : ""}${Number.isFinite(people) ? ` for ${people} guest(s)` : ""}. We'll confirm by email shortly.</p></div>` });
+      const { sendInquiryEmail, sendStaffInquiryAlert } = await import("../_lib/email.js");
+      const peopleStr = Number.isFinite(people) ? people : null;
+      await sendInquiryEmail(env, { name, email, experience: body.experience, arrival, people: peopleStr });
+      await sendStaffInquiryAlert(env, { name, email, phone: body.phone, experience: body.experience, arrival, people: peopleStr, message: body.message });
     } catch (_) {}
 
     return json({ ok: true, id: rows[0].id });

@@ -6,6 +6,31 @@ const API = "https://api.anthropic.com/v1/messages";
 const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
 const SERVICES = ["wine-tour", "full-experience", "club-house"];
 
+// Real site slugs, EN/ES pairs verified against the actual page titles (not guessed) — lets the
+// agent always hand back a full, correct-language URL instead of writing/guessing a bare path.
+const PAGE_LINKS = {
+  home: { en: "/", es: "/inicio/" },
+  wine: { en: "/", es: "/vino/" },
+  experiences: { en: "/experiences/", es: "/experiencias/" },
+  full_experience: { en: "/full-ocoabay-experience/", es: "/experiencia-completa/" },
+  gastronomy: { en: "/gastronomy/", es: "/gastronomia/" },
+  garden: { en: "/garden/", es: "/jardin/" },
+  beach_pool: { en: "/beachandpool/", es: "/playa-y-piscina/" },
+  wellness: { en: "/wellness/", es: "/bienestar/" },
+  events: { en: "/events/", es: "/evento/" },
+  residences: { en: "/residences/", es: "/residencias/" },
+  community: { en: "/community/", es: "/comunidad/" },
+  sustainability: { en: "/sustainability/", es: "/sostenibilidad/" },
+  our_legacy: { en: "/our-legacy/", es: "/mision/" },
+  founders: { en: "/founders/", es: "/fundadores/" },
+  media: { en: "/media/", es: "/media-spa/" },
+  contact: { en: "/contact-us/", es: "/contacto/" },
+  reservation_info: { en: "/reservation/", es: "/reservacion/" },
+  store: { en: "/store/", es: "/store/" },
+  cart: { en: "/cart/", es: "/cart/" },
+  checkout: { en: "/checkout/", es: "/checkout/" },
+};
+
 export async function loadKB(sql, lang) {
   const rows = await sql`select title, body from kb_documents where lang = ${lang} order by id`;
   return rows.map((r) => `## ${r.title}\n${r.body}`).join("\n\n");
@@ -16,8 +41,20 @@ export const TOOLS = [
     input_schema: { type: "object", properties: { service: { type: "string", enum: SERVICES }, from: { type: "string", description: "optional YYYY-MM-DD" }, to: { type: "string", description: "optional YYYY-MM-DD" } }, required: ["service"] } },
   { name: "get_pricing", description: "Compute the exact price for a service and party size, including ITBIS (18%) and Propina Legal (10%).",
     input_schema: { type: "object", properties: { service: { type: "string", enum: SERVICES }, party_size: { type: "integer" } }, required: ["service", "party_size"] } },
-  { name: "get_booking_link", description: "Return the URL the customer should open to complete a booking for a service.",
-    input_schema: { type: "object", properties: { service: { type: "string", enum: SERVICES }, lang: { type: "string", enum: ["en", "es"] } }, required: ["service"] } },
+  { name: "get_booking_link", description: "Return the URL the customer should open to complete a booking for a service. Pass party_size and/or date whenever the customer already mentioned either, so the booking page opens pre-filled instead of asking again — their registered name/email/phone are carried automatically, you don't need to pass those. Always share the exact URL text this returns — never shorten it to a bare path.",
+    input_schema: { type: "object", properties: {
+      service: { type: "string", enum: SERVICES },
+      lang: { type: "string", enum: ["en", "es"] },
+      party_size: { type: "integer", description: "Number of guests, if already mentioned in the conversation" },
+      date: { type: "string", description: "YYYY-MM-DD, if the customer already mentioned a preferred date" },
+    }, required: ["service"] } },
+  { name: "get_page_link", description: "Return the full, correct-language URL for an informational page on the site (home, wine/vineyard, experiences, contact, etc). Use this ANY time you reference a page — never write or guess a path yourself.",
+    input_schema: { type: "object", properties: { page: { type: "string", enum: Object.keys(PAGE_LINKS) } }, required: ["page"] } },
+  { name: "list_options", description: "Fetch the REAL current services or shop products from the database to offer the customer as clickable choices. ALWAYS call this instead of listing services/products yourself in text when the customer needs to pick one — the interface renders these as real single-select buttons wired directly to the actual booking/purchase system, with live prices. Keep your accompanying text short (e.g. \"Here are our experiences:\") since the buttons already show name and price — don't repeat the list in words.",
+    input_schema: { type: "object", properties: {
+      kind: { type: "string", enum: ["service", "product"] },
+      query: { type: "string", description: "optional search text to narrow product results — matches product name AND category (e.g. 'wine' matches all wines even though the word isn't in each product's name). Omit to list everything in stock." },
+    }, required: ["kind"] } },
   { name: "lookup_reservation", description: "Look up a customer's existing reservations by email.",
     input_schema: { type: "object", properties: { email: { type: "string" } }, required: ["email"] } },
   { name: "save_lead", description: "Save the customer's contact details as a lead when they show interest but haven't booked.",
@@ -49,7 +86,70 @@ export async function executeTool(sql, env, name, input, ctx) {
     }
     if (name === "get_booking_link") {
       const lang = input.lang || ctx.lang || "en";
-      return { url: `https://ocoabay.com/book/?service=${encodeURIComponent(input.service)}&lang=${lang}` };
+      const origin = ctx.origin || "https://ocoabay.com";
+      const params = new URLSearchParams({ service: input.service, lang });
+      if (input.party_size) params.set("party_size", String(input.party_size));
+      if (input.date) params.set("date", input.date);
+      // Carry the registered contact through from the DB (authoritative, not just this turn's
+      // input) so the booking form opens pre-filled instead of asking the customer again.
+      if (ctx.conversationId) {
+        try {
+          const rows = await sql`select cu.name, cu.email, cu.phone from conversations c
+            left join customers cu on cu.id = c.customer_id where c.id = ${ctx.conversationId}`;
+          if (rows.length) {
+            if (rows[0].name) params.set("name", rows[0].name);
+            if (rows[0].email) params.set("email", rows[0].email);
+            if (rows[0].phone) params.set("phone", rows[0].phone);
+          }
+        } catch (_) {}
+      }
+      return { url: `${origin}/book/?${params.toString()}` };
+    }
+    if (name === "get_page_link") {
+      const lang = ctx.lang || "en";
+      const origin = ctx.origin || "https://ocoabay.com";
+      const entry = PAGE_LINKS[input.page];
+      if (!entry) return { error: "unknown page" };
+      return { url: `${origin}${entry[lang] || entry.en}` };
+    }
+    if (name === "list_options") {
+      const lang = ctx.lang || "en";
+      if (input.kind === "service") {
+        const rows = await sql`select id, slug, name_en, name_es, base_price_cents, pricing_model
+          from services where active = true order by id`;
+        return { options: rows.map((r) => ({
+          id: r.id, slug: r.slug, label: lang === "es" ? r.name_es : r.name_en,
+          price_cents: r.base_price_cents || null, currency: "USD",
+          note: r.pricing_model === "quote" ? (lang === "es" ? "Pago por consumo en el lugar" : "Pay by consumption on-site") : null,
+        })) };
+      }
+      if (input.kind === "product") {
+        const q = (input.query || "").trim();
+        // Excludes legacy WooCommerce listings tagged "services" — the real wine-tour/full-
+        // experience/club-house rows live in `services` and go through the actual slot/booking
+        // system; their leftover product-table duplicates would let someone "buy" an excursion
+        // with no date or capacity check if exposed here.
+        // id here is woo_id, not the internal serial id — /api/cart's add action (and the cart's
+        // pricing join in _lib/pricing.js) key products by woo_id, so that's what must round-trip
+        // back from the chat's "add to cart" click for the item to actually attach correctly.
+        // Matches on category too, not just product name — a generic query like "wine" won't
+        // appear in any actual wine's name (e.g. "Rosé", "Kibay"), only in its category tag.
+        const rows = q
+          ? await sql`select woo_id, slug, name, price_cents, currency, stock_quantity from products
+              where stock_status = 'instock' and woo_id is not null
+                and (name ilike ${"%" + q + "%"} or exists (
+                  select 1 from jsonb_array_elements(coalesce(categories, '[]'::jsonb)) c
+                  where c->>'name' ilike ${"%" + q + "%"} or c->>'slug' ilike ${"%" + q + "%"}
+                ))
+                and not exists (select 1 from jsonb_array_elements(coalesce(categories, '[]'::jsonb)) c where c->>'slug' = 'services')
+              order by name limit 12`
+          : await sql`select woo_id, slug, name, price_cents, currency, stock_quantity from products
+              where stock_status = 'instock' and woo_id is not null
+                and not exists (select 1 from jsonb_array_elements(coalesce(categories, '[]'::jsonb)) c where c->>'slug' = 'services')
+              order by name limit 20`;
+        return { options: rows.map((r) => ({ id: r.woo_id, slug: r.slug, label: r.name, price_cents: r.price_cents, currency: r.currency || "USD" })) };
+      }
+      return { error: "kind must be service or product" };
     }
     if (name === "lookup_reservation") {
       const rows = await sql`select r.state, s.name_en service, r.arrival_date, r.party_size, r.total_cents
@@ -71,6 +171,21 @@ export async function executeTool(sql, env, name, input, ctx) {
   } catch (e) { return { error: e.message }; }
 }
 
+// Last-line defense: strip any link the model wrote that isn't a real, known site path — the
+// system prompt tells it to always call get_booking_link/get_page_link, but small models sometimes
+// answer from memory anyway, which produced a wrong-domain, invented "/wine/" slug in testing.
+const KNOWN_PATHS = new Set(["/book/", "/cancel/", "/pay/", "/store/", ...Object.values(PAGE_LINKS).flatMap((p) => [p.en, p.es])]);
+function sanitizeLinks(text, origin) {
+  return text.replace(/https?:\/\/[^\s)\]]+/g, (url) => {
+    try {
+      const u = new URL(url);
+      if (u.origin !== origin) return "";
+      const path = u.pathname.endsWith("/") ? u.pathname : u.pathname + "/";
+      return KNOWN_PATHS.has(path) ? url : "";
+    } catch (_) { return ""; }
+  }).replace(/[ \t]{2,}/g, " ").trim();
+}
+
 function systemPrompt(kb, lang) {
   return `You are the OcoaBay customer-service assistant for a Dominican Republic vineyard, winery, Club House restaurant and online store.
 Reply in ${lang === "es" ? "Spanish" : "English"}, warmly and concisely. Keep answers short and helpful.
@@ -78,10 +193,13 @@ Reply in ${lang === "es" ? "Spanish" : "English"}, warmly and concisely. Keep an
 Rules:
 - Use ONLY the knowledge base and tools below for facts. NEVER invent prices, availability, taxes, or policies.
 - For prices/availability ALWAYS call the tools (get_pricing / check_availability) — do not guess.
-- To help someone book, call get_booking_link and share the URL.
-- Always remind, when relevant, that experiences add 18% ITBIS + 10% Propina Legal, and that there are no refunds (reschedule allowed >72h ahead).
+- When calling get_booking_link, always pass party_size and/or date if the customer already told you either during this conversation — don't ask them to repeat it just to build the link. Their registered name/email/phone carry over automatically.
+- Whenever the customer needs to choose between services or products, call list_options — never enumerate them yourself in text.
+- You must NEVER type a URL or path from memory, not even one you're confident about (e.g. never write "/wine/" or "ocoabay.com/experiences/" yourself). Every single link in your reply MUST come from calling get_booking_link (for completing a booking) or get_page_link (for any other page — home, wine/vineyard, experiences, contact, etc.) and copying its "url" field exactly, character for character. If you mention a page at all, call the tool first, in the same turn, before replying.
+- Always remind, when relevant, that experiences add 18% ITBIS + 10% Propina Legal, that reschedule is allowed >72h ahead, and that cancelling before 9:00am (DR time) on the day of the excursion gets an automatic, no-questions-asked full refund (no refund after that time).
 - For complaints, weddings/large/corporate events, or anything you can't answer, call escalate_to_human.
 - If the user shares contact details and intent but hasn't booked, call save_lead.
+- Formatting: plain conversational text, no markdown headers, no bullet lists of asterisks, no bold on greetings or general sentences. The ONLY thing you may wrap in **double asterisks** is a tour/experience name (e.g. **Wine Tour & Tasting**) or a price/amount (e.g. **$45**). Never bold anything else.
 
 KNOWLEDGE BASE:
 ${kb}`;
@@ -97,12 +215,13 @@ export async function callAnthropic(env, system, messages, tools) {
 }
 
 // Runs the full tool-use loop. history: [{role:'user'|'assistant', content}]; returns {text, toolsCalled, escalated}.
-export async function runAgent(env, sql, { lang, conversationId, history }) {
+export async function runAgent(env, sql, { lang, conversationId, history, origin }) {
   const kb = await loadKB(sql, lang);
   const system = systemPrompt(kb, lang);
   const messages = history.slice();
   const toolsCalled = [];
   let escalated = false;
+  let lastOptions = null; // most recent list_options result — forwarded to the frontend as real, clickable single-select buttons
 
   for (let hop = 0; hop < 5; hop++) {
     const res = await callAnthropic(env, system, messages, TOOLS);
@@ -111,16 +230,17 @@ export async function runAgent(env, sql, { lang, conversationId, history }) {
     const toolUses = (res.content || []).filter((b) => b.type === "tool_use");
     if (!toolUses.length) {
       const text = (res.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-      return { text, toolsCalled, escalated, usage: res.usage };
+      return { text: sanitizeLinks(text, origin), toolsCalled, escalated, usage: res.usage, options: lastOptions };
     }
     const results = [];
     for (const tu of toolUses) {
       toolsCalled.push(tu.name);
       if (tu.name === "escalate_to_human") escalated = true;
-      const out = await executeTool(sql, env, tu.name, tu.input || {}, { lang, conversationId });
+      const out = await executeTool(sql, env, tu.name, tu.input || {}, { lang, conversationId, origin });
+      if (tu.name === "list_options" && out && out.options) lastOptions = { kind: tu.input.kind, items: out.options };
       results.push({ type: "tool_result", tool_use_id: tu.id, content: JSON.stringify(out) });
     }
     messages.push({ role: "user", content: results });
   }
-  return { text: lang === "es" ? "Permíteme conectarte con nuestro equipo." : "Let me connect you with our team.", toolsCalled, escalated: true };
+  return { text: lang === "es" ? "Permíteme conectarte con nuestro equipo." : "Let me connect you with our team.", toolsCalled, escalated: true, options: lastOptions };
 }

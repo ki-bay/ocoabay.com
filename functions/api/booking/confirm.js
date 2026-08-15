@@ -71,7 +71,9 @@ export async function onRequestPost({ request, env }) {
 
     // confirmed (no online payment) — email now
     if (state === "confirmed") {
-      try { const { sendBookingEmail } = await import("../../_lib/email.js"); await sendBookingEmail(env, { sql, reservationId: rid }); } catch (_) {}
+      try { const { sendBookingEmail, sendStaffBookingAlert } = await import("../../_lib/email.js");
+        await sendBookingEmail(env, { sql, reservationId: rid });
+        await sendStaffBookingAlert(env, { sql, reservationId: rid }); } catch (_) {}
       return json({ ok: true, reservation_id: rid, state, total_cents: price.total_cents, payment: "none" });
     }
 
@@ -95,7 +97,9 @@ export async function onRequestPost({ request, env }) {
     }
 
     // no Stripe configured — reservation stands; staff arranges payment (email the request)
-    try { const { sendBookingEmail } = await import("../../_lib/email.js"); await sendBookingEmail(env, { sql, reservationId: rid, arrange: true }); } catch (_) {}
+    try { const { sendBookingEmail, sendStaffBookingAlert } = await import("../../_lib/email.js");
+      await sendBookingEmail(env, { sql, reservationId: rid, arrange: true });
+      await sendStaffBookingAlert(env, { sql, reservationId: rid, arrange: true }); } catch (_) {}
     return json({ ...meta, ok: true, payment: "arrange" });
   } catch (e) { return json({ error: e.message }, 500); }
 }

@@ -2,7 +2,7 @@
 //   GET  -> Meta verification
 //   POST -> inbound DM -> agent -> reply via Graph send API
 import { neon } from "@neondatabase/serverless";
-import { handleInbound, verifyMeta, igSend } from "../../_lib/channels.js";
+import { handleInbound, verifyMeta, igSend, igFetchName } from "../../_lib/channels.js";
 
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url);
@@ -26,7 +26,11 @@ export async function onRequestPost({ request, env }) {
         if (!m.message || !m.message.text || (m.message.is_echo)) continue;
         const from = m.sender && m.sender.id;
         if (!from) continue;
-        const out = await handleInbound(env, sql, { channel: "instagram", externalId: from, text: m.message.text });
+        // Only worth the extra API call for a conversation we haven't seen before — an existing
+        // one already has whatever name we captured on its first message.
+        const existing = await sql`select 1 from conversations where channel = 'instagram' and external_id = ${from}`;
+        const name = existing.length ? null : await igFetchName(env, from);
+        const out = await handleInbound(env, sql, { channel: "instagram", externalId: from, text: m.message.text, name });
         await igSend(env, from, out.reply);
       }
     }

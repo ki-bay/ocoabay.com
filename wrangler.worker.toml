@@ -6,6 +6,9 @@ name = "ocoabay"
 main = "dist-worker/index.js"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
+# Adding [[routes]] below made wrangler silently disable the workers.dev subdomain on deploy —
+# broke Stripe's webhook (it targets the workers.dev URL) with zero error output. Keep explicit.
+workers_dev = true
 
 [assets]
 directory = "./public"
@@ -15,7 +18,7 @@ binding = "ASSETS"
 # (~68 per WordPress page) counted as a Worker request and blew through the free-plan quota.
 run_worker_first = [ "/*", "!/wp-content/*", "!/wp-includes/*", "!/assets/*" ]
 
-# To test on a custom domain, add a route here once the zone is on Cloudflare, e.g.:
-#   [[routes]]
-#   pattern = "test.ocoabay.com"   # or a subdomain of a zone already on your Cloudflare
-#   custom_domain = true
+# Testing on a custom domain now that the zone is on Cloudflare:
+[[routes]]
+pattern = "test.ocoabay.com"
+custom_domain = true

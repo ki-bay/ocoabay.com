@@ -3,6 +3,7 @@
 //   POST /api/admin {action:'status', id, status}
 //   POST /api/admin {action:'tracking', id, tracking}
 import { neon } from "@neondatabase/serverless";
+import { stripeApi } from "../_lib/booking.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const STATUSES = ["pending_payment", "processing", "completed", "shipped", "cancelled", "refunded"];
@@ -35,15 +36,20 @@ export async function onRequestGet(context) {
     }
     if (view === "conversations") {
       const conversations = await sql`select c.id, c.channel, c.status, c.language, c.created_at, c.updated_at,
+        c.external_id, c.reference,
+        cu.name customer_name, cu.email customer_email, cu.phone customer_phone,
         (select count(*) from messages m where m.conversation_id = c.id)::int msgs,
         (select content from messages m where m.conversation_id = c.id and m.role = 'user' order by m.at desc limit 1) last_user
-        from conversations c order by (c.status = 'handoff') desc, c.updated_at desc limit 200`;
+        from conversations c left join customers cu on cu.id = c.customer_id
+        order by (c.status = 'handoff') desc, c.updated_at desc limit 200`;
       return json({ conversations });
     }
     if (view === "conversation") {
       const id = new URL(request.url).searchParams.get("id");
       const messages = await sql`select role, content, at from messages where conversation_id = ${id} order by at`;
-      return json({ messages });
+      const conv = await sql`select c.reference, c.external_id, cu.name customer_name, cu.email customer_email
+        from conversations c left join customers cu on cu.id = c.customer_id where c.id = ${id}`;
+      return json({ messages, reference: conv[0] && conv[0].reference, external_id: conv[0] && conv[0].external_id });
     }
     if (view === "export") {
       const type = new URL(request.url).searchParams.get("type");
@@ -105,8 +111,10 @@ export async function onRequestGet(context) {
       const services = await sql`select slug, name_en from services where active = true order by id`;
       return json({ slots, services });
     }
-    const orders = await sql`select id, created_at, status, email, name, total_cents, currency,
-      coupon_code, tracking, items from orders order by created_at desc limit 200`;
+    const orders = await sql`select id, created_at, status, email, name, phone, shipping, notes,
+      subtotal_cents, discount_cents, shipping_cents, tax_cents, total_cents, currency,
+      coupon_code, tracking, payment_intent, paid_at, items, fulfillment_method, package_size, picked_items
+      from orders order by created_at desc limit 200`;
     const stats = await sql`select status, count(*)::int n, coalesce(sum(total_cents),0)::int rev from orders group by status`;
     const resvCount = await sql`select count(*)::int n from reservations where status = 'new'`;
     return json({ orders, stats, statuses: STATUSES, new_reservations: resvCount[0].n });
@@ -121,13 +129,66 @@ export async function onRequestPost(context) {
     const body = await request.json();
     if (body.action === "status") {
       if (!STATUSES.includes(body.status)) return json({ error: "Bad status" }, 400);
+      const before = await sql`select status, items, payment_intent, total_cents, currency, email, name from orders where id = ${body.id}`;
+      if (!before.length) return json({ error: "Order not found" }, 404);
+      const prevStatus = before[0].status;
+      const wasAlreadyClosed = prevStatus === "cancelled" || prevStatus === "refunded";
+
       const paid = body.status === "completed" || body.status === "processing";
-      await sql`update orders set status = ${body.status}, paid_at = case when ${paid} and paid_at is null then now() else paid_at end where id = ${body.id}`;
+      const rows = await sql`update orders set status = ${body.status}, paid_at = case when ${paid} and paid_at is null then now() else paid_at end
+        where id = ${body.id} returning id, email, name, tracking, fulfillment_method`;
+
+      // Cancelling or refunding (for the first time) puts stock back.
+      if ((body.status === "cancelled" || body.status === "refunded") && !wasAlreadyClosed) {
+        for (const l of before[0].items || []) {
+          await sql`update products set low_stock = coalesce(low_stock,0) + ${l.qty} where woo_id = ${l.product_id} and low_stock is not null`;
+        }
+      }
+
+      if (body.status === "shipped" && rows.length) {
+        try {
+          const { sendShippedEmail } = await import("../_lib/email.js");
+          await sendShippedEmail(env, { orderId: rows[0].id, email: rows[0].email, name: rows[0].name, tracking: rows[0].tracking, fulfillmentMethod: rows[0].fulfillment_method });
+        } catch (_) {}
+      }
+
+      // Refunded (for the first time) actually issues the Stripe refund, not just a label change.
+      if (body.status === "refunded" && prevStatus !== "refunded") {
+        let refundResult = { issued: false, reason: "no payment_intent on file" };
+        if (before[0].payment_intent) {
+          const r = await stripeApi(env, "refunds", { payment_intent: before[0].payment_intent });
+          if (r && !r.error) {
+            refundResult = { issued: true };
+            try {
+              const { sendRefundEmail } = await import("../_lib/email.js");
+              await sendRefundEmail(env, { orderId: body.id, email: before[0].email, name: before[0].name, amountCents: before[0].total_cents, currency: before[0].currency });
+            } catch (_) {}
+          } else {
+            refundResult = { issued: false, reason: r && r.error ? r.error.message : "Stripe refund failed" };
+          }
+        }
+        return json({ ok: true, refund: refundResult });
+      }
       return json({ ok: true });
     }
     if (body.action === "tracking") {
       await sql`update orders set tracking = ${body.tracking || null} where id = ${body.id}`;
       return json({ ok: true });
+    }
+    if (body.action === "fulfillment") {
+      const allowed = ["pickup_ocoabay", "pickup_santo_domingo", "customer_messenger", "bm_cargo"];
+      if (body.fulfillment_method && !allowed.includes(body.fulfillment_method)) return json({ error: "Bad fulfillment_method" }, 400);
+      await sql`update orders set fulfillment_method = ${body.fulfillment_method || null}, package_size = ${body.package_size || null} where id = ${body.id}`;
+      return json({ ok: true });
+    }
+    if (body.action === "pick_item") {
+      const rows = await sql`select picked_items from orders where id = ${body.id}`;
+      if (!rows.length) return json({ error: "Order not found" }, 404);
+      let picked = rows[0].picked_items || [];
+      const idx = String(body.product_id);
+      picked = body.picked ? [...new Set([...picked, idx])] : picked.filter((p) => p !== idx);
+      await sql`update orders set picked_items = ${JSON.stringify(picked)}::jsonb where id = ${body.id}`;
+      return json({ ok: true, picked_items: picked });
     }
     if (body.action === "resv_status") {
       const allowed = ["new", "confirmed", "completed", "cancelled"];
@@ -220,20 +281,32 @@ export async function onRequestPost(context) {
       return json({ ok: true, reservation_id: rid, state, payment: "arrange" });
     }
     if (body.action === "send_message") {
-      const c = await sql`select id, channel, external_id from conversations where id = ${body.id}`;
+      const c = await sql`select c.id, c.channel, c.external_id, cu.email customer_email, cu.name customer_name
+        from conversations c left join customers cu on cu.id = c.customer_id where c.id = ${body.id}`;
       if (!c.length) return json({ error: "Conversation not found" }, 404);
       const conv = c[0];
       const text = (body.text || "").toString().slice(0, 2000).trim();
       if (!text) return json({ error: "Empty message" }, 400);
       await sql`insert into messages (conversation_id, role, content) values (${conv.id}, 'agent_human', ${text})`;
       await sql`update conversations set status = 'handoff', updated_at = now() where id = ${conv.id}`; // a human is now handling it
+      let delivered = false, deliveryError = null;
       try {
-        if (conv.channel === "whatsapp") { const { waSend } = await import("../_lib/channels.js"); await waSend(env, conv.external_id, text); }
-        else if (conv.channel === "instagram") { const { igSend } = await import("../_lib/channels.js"); await igSend(env, conv.external_id, text); }
-        else if (conv.channel === "email") { const { sendEmail } = await import("../_lib/email.js"); await sendEmail(env, { to: conv.external_id, subject: "OcoaBay", html: text.replace(/\n/g, "<br>") }); }
-        // 'web' chat is shown in the thread; live web reply delivery is Phase 2.
-      } catch (_) {}
-      return json({ ok: true });
+        if (conv.channel === "whatsapp") { const { waSend } = await import("../_lib/channels.js"); await waSend(env, conv.external_id, text); delivered = true; }
+        else if (conv.channel === "instagram") { const { igSend } = await import("../_lib/channels.js"); await igSend(env, conv.external_id, text); delivered = true; }
+        else if (conv.channel === "email") { const { sendEmail } = await import("../_lib/email.js"); await sendEmail(env, { to: conv.external_id, subject: "OcoaBay", html: text.replace(/\n/g, "<br>") }); delivered = true; }
+        else if (conv.channel === "web") {
+          if (!conv.customer_email) { deliveryError = "This customer never registered an email, so the reply can't be delivered — it's saved in the thread only."; }
+          else {
+            // Web chat has no live push to the widget — email is the only reliable way to reach
+            // someone who isn't actively watching it, so mirror the reply there too.
+            const { sendEmail } = await import("../_lib/email.js");
+            await sendEmail(env, { to: conv.customer_email, subject: "Reply from OcoaBay",
+              html: `<p>Hi ${conv.customer_name || ""},</p><p>${text.replace(/\n/g, "<br>")}</p><p style="margin-top:14px;color:#7a7068;font-size:13px">Reply to this email, or continue the chat on our website.</p>` });
+            delivered = true;
+          }
+        } else { deliveryError = `Unknown channel "${conv.channel}" — reply saved to the thread only.`; }
+      } catch (e) { deliveryError = "Delivery failed: " + e.message; }
+      return json({ ok: true, delivered, delivery_error: deliveryError, to: conv.customer_email || conv.external_id || null });
     }
     if (body.action === "conv_status") {
       const allowed = ["open", "handoff", "closed"];

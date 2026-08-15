@@ -56,8 +56,9 @@ export async function onRequestPost(context) {
     // payment success instead, so we don't double-send here.
     if (!env.STRIPE_SECRET_KEY) {
       try {
-        const { sendOrderEmail } = await import("../_lib/email.js");
-        await sendOrderEmail(env, { orderId, email, name, priced });
+        const { sendOrderEmail, sendStaffOrderAlert } = await import("../_lib/email.js");
+        await sendOrderEmail(env, { orderId, email, name, priced, shipTo: { ...shipping, notes: body.notes || null } });
+        await sendStaffOrderAlert(env, { orderId, email, name, priced, paid: false });
       } catch (_) {}
     }
 

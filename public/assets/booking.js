@@ -10,6 +10,17 @@
   var allowBack = !(P.get("service") || root.getAttribute("data-service"));    // came in via the picker
   var lang = (P.get("lang") || root.getAttribute("data-lang") || document.documentElement.lang || "en").slice(0, 2) === "es" ? "es" : "en";
 
+  // Carried over from a chat conversation via get_booking_link (see functions/_lib/agent.js) —
+  // pre-fills party size, date, and contact details instead of making the customer re-enter
+  // what they already told the assistant.
+  var prefillQty = parseInt(P.get("party_size") || "", 10);
+  if (!(prefillQty > 0)) prefillQty = null;
+  var prefillDate = /^\d{4}-\d{2}-\d{2}$/.test(P.get("date") || "") ? P.get("date") : null;
+  // Held in module state (not baked into the HTML template) so edits survive re-renders
+  // triggered by qty/payment/currency clicks — a plain value="" template would wipe them.
+  var curName = P.get("name") || "", curEmail = P.get("email") || "", curPhone = P.get("phone") || "";
+  function escAttr(s) { return (s || "").replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
   var T = {
     en: { pick_date: "Choose a date", pick_session: "Choose a time", guests: "Guests", details: "Your details",
       name: "Full name", email: "Email", phone: "Phone (optional)", reserve: "Reserve", pay: "Pay & confirm",
@@ -18,8 +29,10 @@
       day: "Reserve this day", sending: "Processing…", thanks: "Thank you,", confirmed: "Your reservation is confirmed. A confirmation has been emailed to you.",
       arrange: "We've received your reservation and will contact you to arrange payment.",
       err_contact: "Please enter your name and a valid email.", err_net: "Network error. Please try again.",
-      no_dates: "No dates currently available.", policy: "Reschedule allowed up to 72h before. No refunds.", per_person: "per person",
-      pay_label: "Payment", deposit: "25% deposit", full: "Pay in full", pay_now: "Pay now", balance: "Balance on arrival", cur: "Currency" },
+      no_dates: "No dates currently available.", policy: "Reschedule allowed up to 72h before. Automatic, no-questions-asked refund if you cancel before 9:00am (DR time) on the day of your excursion.", per_person: "per person",
+      pay_label: "Payment", deposit: "25% deposit", full: "Pay in full", pay_now: "Pay now", balance: "Balance on arrival", cur: "Currency",
+      thanks_generic: "Thank you!", payment_failed: "Your payment could not be completed. Please try again.",
+      terms_pre: "I accept the ", terms_link: "Terms and Conditions", terms_post: "", terms_err: "Please accept the Terms and Conditions to continue." },
     es: { pick_date: "Elige una fecha", pick_session: "Elige un horario", guests: "Huéspedes", details: "Tus datos",
       name: "Nombre completo", email: "Correo electrónico", phone: "Teléfono (opcional)", reserve: "Reservar", pay: "Pagar y confirmar",
       subtotal: "Subtotal", itbis: "ITBIS (18%)", propina: "Propina Legal (10%)", total: "Total", loading: "Cargando disponibilidad…",
@@ -27,8 +40,10 @@
       day: "Reservar este día", sending: "Procesando…", thanks: "¡Gracias,", confirmed: "Tu reserva está confirmada. Te enviamos un correo de confirmación.",
       arrange: "Hemos recibido tu reserva y te contactaremos para coordinar el pago.",
       err_contact: "Ingresa tu nombre y un correo válido.", err_net: "Error de red. Intenta de nuevo.",
-      no_dates: "No hay fechas disponibles por ahora.", policy: "Reprogramación hasta 72 h antes. No hay reembolsos.", per_person: "por persona",
-      pay_label: "Pago", deposit: "Depósito 25%", full: "Pago completo", pay_now: "Pagar ahora", balance: "Saldo al llegar", cur: "Moneda" },
+      no_dates: "No hay fechas disponibles por ahora.", policy: "Reprogramación hasta 72 h antes. Reembolso automático y sin preguntas si cancelas antes de las 9:00am (hora de RD) del día de tu excursión.", per_person: "por persona",
+      pay_label: "Pago", deposit: "Depósito 25%", full: "Pago completo", pay_now: "Pagar ahora", balance: "Saldo al llegar", cur: "Moneda",
+      terms_pre: "Acepto los ", terms_link: "Términos y Condiciones", terms_post: "", terms_err: "Debes aceptar los Términos y Condiciones para continuar.",
+      thanks_generic: "¡Gracias!", payment_failed: "No se pudo completar tu pago. Por favor intenta de nuevo." },
   }[lang];
 
   var FX = 60; // USD->DOP, refreshed from /api/fx
@@ -105,7 +120,7 @@
 
   function loadService(svc) {
     service = svc;
-    S = { svc: null, byDate: {}, dates: [], date: null, slot: null, qty: 2, stripe: null, payMode: "full", currency: "USD" };
+    S = { svc: null, byDate: {}, dates: [], date: null, slot: null, qty: prefillQty || 2, stripe: null, payMode: "full", currency: "USD" };
     root.innerHTML = '<div class="ob-card"><p class="ob-sub">' + T.loading + "</p></div>";
     fetch("/api/booking/availability?service=" + encodeURIComponent(svc))
       .then(function (r) { return r.json(); })
@@ -114,7 +129,8 @@
         S.svc = d.service;
         (d.slots || []).forEach(function (s) { if (s.remaining <= 0) return; var day = s.starts_at.slice(0, 10); (S.byDate[day] = S.byDate[day] || []).push(s); });
         S.dates = Object.keys(S.byDate).sort();
-        S.month = S.dates.length ? S.dates[0].slice(0, 7) : null;
+        if (prefillDate && S.byDate[prefillDate]) { S.date = prefillDate; S.month = prefillDate.slice(0, 7); }
+        else S.month = S.dates.length ? S.dates[0].slice(0, 7) : null;
         render();
       })
       .catch(function () { root.innerHTML = '<div class="ob-card"><p class="ob-msg">' + T.err_net + "</p></div>"; });
@@ -142,7 +158,27 @@
     root.querySelectorAll("[data-svc]").forEach(function (el) { el.onclick = function () { loadService(el.getAttribute("data-svc")); }; });
   }
 
-  if (service) loadService(service); else renderPicker();
+  // Stripe redirects back here after confirmPayment (3DS / redirect-based methods); the page
+  // reloads fresh, so pick up the outcome from the URL instead of in-memory state.
+  var redirectStatus = P.get("redirect_status");
+  if (redirectStatus) {
+    history.replaceState(null, "", location.pathname + location.search.replace(/[?&](payment_intent|payment_intent_client_secret|redirect_status)=[^&]*/g, "").replace(/^&/, "?") + location.hash);
+    if (service) loadService(service); else renderPicker();
+    if (redirectStatus === "succeeded") showModal(T.thanks_generic, T.confirmed, true);
+    else showModal(T.payment_failed, "", false);
+  } else if (service) loadService(service); else renderPicker();
+
+  function showModal(title, msg, ok) {
+    var wrap = document.createElement("div");
+    wrap.className = "ob-modal-backdrop";
+    wrap.innerHTML = '<div class="ob-modal"><button class="ob-modal-close" aria-label="Close">&times;</button>' +
+      '<div class="ob-modal-icon"' + (ok === false ? ' style="background:#fbe9e9;color:#a01a1f"' : "") + '>' + (ok === false ? "&times;" : "&#10003;") + "</div>" +
+      "<h3>" + title + "</h3>" + (msg ? "<p>" + msg + "</p>" : "") + "</div>";
+    document.body.appendChild(wrap);
+    function close() { wrap.remove(); }
+    wrap.querySelector(".ob-modal-close").onclick = close;
+    wrap.onclick = function (e) { if (e.target === wrap) close(); };
+  }
 
   function priced() {
     var base = S.svc.base_price_cents || 0;
@@ -234,9 +270,12 @@
       h += fieldsHTML();
 
       h += '<div class="ob-step"><span class="ob-label">' + T.details + "</span>" +
-        '<div class="ob-row"><div class="ob-field"><label>' + T.name + ' *</label><input id="ob-name"></div>' +
-        '<div class="ob-field"><label>' + T.email + ' *</label><input id="ob-email" type="email"></div></div>' +
-        '<div class="ob-field"><label>' + T.phone + '</label><input id="ob-phone"></div></div>';
+        '<div class="ob-row"><div class="ob-field"><label>' + T.name + ' *</label><input id="ob-name" value="' + escAttr(curName) + '"></div>' +
+        '<div class="ob-field"><label>' + T.email + ' *</label><input id="ob-email" type="email" value="' + escAttr(curEmail) + '"></div></div>' +
+        '<div class="ob-field"><label>' + T.phone + '</label><input id="ob-phone" value="' + escAttr(curPhone) + '"></div></div>';
+
+      h += '<div class="ob-terms"><label><input type="checkbox" id="ob-terms"> ' + T.terms_pre +
+        '<a href="/terms-of-use/" target="_blank" rel="noopener">' + T.terms_link + '</a>' + T.terms_post + '</label></div>';
 
       h += '<div id="ob-pay-element"></div><div class="ob-msg" id="ob-msg"></div>' +
         '<button class="ob-btn" id="ob-go">' + (pr ? T.reserve : T.reserve) + "</button>";
@@ -272,6 +311,10 @@
         S.qty = Math.max(1, Math.min(S.slot.remaining, n)); render();
       };
     });
+    var nameEl = document.getElementById("ob-name"), emailEl = document.getElementById("ob-email"), phoneEl = document.getElementById("ob-phone");
+    if (nameEl) nameEl.oninput = function () { curName = nameEl.value; };
+    if (emailEl) emailEl.oninput = function () { curEmail = emailEl.value; };
+    if (phoneEl) phoneEl.oninput = function () { curPhone = phoneEl.value; };
     var go = document.getElementById("ob-go");
     if (go) go.onclick = submit;
     var back = document.getElementById("ob-back");
@@ -290,6 +333,9 @@
     var email = (document.getElementById("ob-email").value || "").trim();
     var phone = (document.getElementById("ob-phone").value || "").trim();
     msg.textContent = "";
+
+    var termsBox = document.getElementById("ob-terms");
+    if (termsBox && !termsBox.checked) { msg.textContent = T.terms_err; return; }
 
     // Stripe step 2: card armed -> confirm payment
     if (S.stripe) {
@@ -329,7 +375,7 @@
   }
 
   function success(name, mode) {
-    root.innerHTML = '<div class="ob-card ob-ok"><h3>' + T.thanks + " " + name + "!</h3><p>" +
-      (mode === "arrange" ? T.arrange : T.confirmed) + "</p></div>";
+    showModal(T.thanks + " " + name + "!", mode === "arrange" ? T.arrange : T.confirmed, true);
+    renderPicker();
   }
 })();

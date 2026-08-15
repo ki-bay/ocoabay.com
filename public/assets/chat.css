@@ -5,7 +5,7 @@
 #ocoa-chat-btn svg{display:block;width:30px;height:30px;fill:#fff}
 #ocoa-chat-btn:hover{background:#5a1316}
 #ocoa-chat{position:fixed;right:20px;bottom:20px;z-index:99999;width:360px;max-width:calc(100vw - 32px);height:520px;max-height:calc(100vh - 40px);
-  background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:none;flex-direction:column;overflow:hidden;font-family:Georgia,serif}
+  background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:none;flex-direction:column;overflow:hidden;font-family:'Barlow',-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
 #ocoa-chat.open{display:flex}
 .ocoa-chat-h{background:#74181B;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
 .ocoa-chat-h strong{font-weight:400;font-size:16px}
@@ -22,3 +22,23 @@
 .ocoa-chat-f input{flex:1;padding:11px;border:1px solid #ddd;border-radius:20px;font-size:14px;font-family:inherit}
 .ocoa-chat-f button{background:#74181B;color:#fff;border:0;border-radius:20px;padding:0 16px;cursor:pointer;font-size:14px}
 .ocoa-chat-f button:disabled{opacity:.5}
+.ocoa-chat-reg{padding:18px 16px;background:#fff}
+.ocoa-chat-reg p{margin:0 0 14px;font-size:13.5px;color:#7a7068}
+.ocoa-chat-reg input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #ddd;border-radius:10px;font-size:14px;font-family:inherit;margin-bottom:10px}
+.ocoa-chat-reg button{width:100%;background:#74181B;color:#fff;border:0;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}
+.ocoa-chat-reg .err{color:#a01a1f;font-size:12.5px;min-height:16px;margin:-4px 0 8px}
+
+/* single-select service/product options — real DB-backed choices, not decorative buttons */
+.ocoa-opts{display:flex;flex-direction:column;gap:8px;max-width:260px}
+.ocoa-opt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+  background:#fff;border:1.5px solid #ece2e2;border-radius:10px;padding:10px 12px;cursor:pointer;
+  font-family:inherit;font-size:13.5px;text-align:left;transition:border-color .15s,background .15s}
+.ocoa-opt:hover:not(:disabled){border-color:#74181B;background:#faf5f5}
+.ocoa-opt-label{color:#212121;font-weight:600}
+.ocoa-opt-price{color:#74181B;font-weight:600;white-space:nowrap;flex:0 0 auto}
+.ocoa-opt.sel{border-color:#1a7a3c;background:#eef7f0}
+.ocoa-opt.sel .ocoa-opt-label::before{content:"✓ ";color:#1a7a3c}
+.ocoa-opt:disabled{cursor:default}
+.ocoa-opt.dim{opacity:.45}
+.ocoa-opt-status{margin-top:10px;font-size:13px;color:#7a7068;line-height:1.5}
+.ocoa-opt-status a{color:#74181B;font-weight:600}

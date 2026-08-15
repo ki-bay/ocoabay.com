@@ -29,6 +29,16 @@ export async function verifyMeta(rawBody, header, appSecret) {
   return diff === 0;
 }
 
+// The AI is told to wrap tour names/prices in **markdown bold** (see systemPrompt in agent.js) —
+// the web widget renders that as real <strong> bold, but WhatsApp/Instagram/email have no such
+// renderer, so it would show up as literal asterisks. WhatsApp has its own single-asterisk bold
+// syntax (renders for real in the app); Instagram DMs and plain-text email have no bold support
+// at all, so the markers are just stripped, keeping the text clean either way.
+function formatForChannel(text, channel) {
+  if (channel === "whatsapp") return text.replace(/\*\*(.+?)\*\*/g, "*$1*");
+  return text.replace(/\*\*(.+?)\*\*/g, "$1");
+}
+
 export async function handleInbound(env, sql, { channel, externalId, text, name }) {
   let conv = await sql`select id, language, status from conversations where channel = ${channel} and external_id = ${externalId}`;
   let convId, lang;
@@ -50,7 +60,7 @@ export async function handleInbound(env, sql, { channel, externalId, text, name 
     const history = prior.reverse().map((m) => ({ role: m.role, content: m.content || "" }));
     const t0 = Date.now();
     const out = await runAgent(env, sql, { lang, conversationId: convId, history });
-    reply = out.text || offline(lang); escalated = out.escalated;
+    reply = formatForChannel(out.text || offline(lang), channel); escalated = out.escalated;
     try {
       await sql`insert into agent_runs (conversation_id, model, latency_ms, tools_called, escalated)
         values (${convId}, ${env.AGENT_MODEL || "claude-haiku-4-5-20251001"}, ${Date.now() - t0}, ${JSON.stringify(out.toolsCalled || [])}, ${!!escalated})`;
@@ -98,6 +108,18 @@ export async function waSend(env, to, text) {
     method: "POST", headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "content-type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: text } }),
   });
+}
+// Instagram's messaging webhook (unlike WhatsApp's) never includes the sender's profile name in
+// the event itself — without this, every IG conversation would show up in admin under just their
+// raw scoped ID instead of a real name. Best-effort: some accounts/permission levels restrict this
+// lookup, so a failure here just means no name, never a broken conversation.
+export async function igFetchName(env, senderId) {
+  if (!env.INSTAGRAM_TOKEN) return null;
+  try {
+    const r = await fetch(`https://graph.facebook.com/v21.0/${senderId}?fields=name&access_token=${env.INSTAGRAM_TOKEN}`);
+    const j = await r.json();
+    return (j && j.name) || null;
+  } catch (_) { return null; }
 }
 export async function igSend(env, to, text) {
   if (!env.INSTAGRAM_TOKEN || !env.IG_ACCOUNT_ID) return;
