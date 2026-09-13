@@ -27,10 +27,10 @@ run_worker_first = [ "/*", "!/wp-content/*", "!/wp-includes/*", "!/assets/*" ]
 
 # Scheduled jobs (UTC; DR = UTC-4). Job mapping lives in functions/_lib/cron-runs.js.
 # Account limit is 5 cron triggers total (free plan) — kibay-drive-pipeline uses 1, these use 4.
-#  */15  holds-sweeper + attendance-replay · */30 cs-digest · hourly reminders + abandoned + odoo-sync
+#  */15  holds-sweeper + attendance-replay · :05/:35 cs-digest · hourly reminders + abandoned + odoo-sync
 #  06:30 UTC generate-slots + fx-update + balance-due + ops-report
 [triggers]
-crons = ["*/15 * * * *", "*/30 * * * *", "0 * * * *", "30 6 * * *"]
+crons = ["*/15 * * * *", "5,35 * * * *", "0 * * * *", "30 6 * * *"]
 
 # Testing on a custom domain now that the zone is on Cloudflare:
 [[routes]]

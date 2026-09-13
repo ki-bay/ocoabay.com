@@ -18,7 +18,7 @@ export async function onRequest(context) {
     const idle = await sql`select id, channel, external_id from conversations
       where transcript_sent_at is null and updated_at < now() - interval '30 minutes'
         and exists (select 1 from messages m where m.conversation_id = conversations.id)
-      order by updated_at limit 100`;
+      order by updated_at limit 25`;   // 25 per run (every 30 min) keeps each run short; backlog drains over successive runs
 
     let sent = 0;
     for (const c of idle) {

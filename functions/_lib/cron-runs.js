@@ -7,7 +7,7 @@
 // Schedule -> jobs (Cloudflare cron strings, UTC; DR is UTC-4).
 export const SCHEDULES = {
   "*/15 * * * *": ["holds-sweeper", "attendance-replay"],
-  "*/30 * * * *": ["cs-digest"],
+  "5,35 * * * *": ["cs-digest"],   // offset from the :00/:15/:30 ticks so it never coincides with other batches
   "0 * * * *": ["reminders", "abandoned", "odoo-sync"],
   "30 6 * * *": ["generate-slots", "fx-update", "balance-due", "ops-report"],
 };

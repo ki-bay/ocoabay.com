@@ -37,7 +37,7 @@ list of items to review, including any cron job that failed in the last 24 h. No
 | Cron (UTC) | Jobs |
 |---|---|
 | every 15 min | holds-sweeper, attendance-replay |
-| every 30 min | cs-digest (emails finished chat transcripts) |
+| :05 and :35 | cs-digest (emails finished chat transcripts, 25 per run) |
 | hourly | reminders, abandoned (cart), odoo-sync |
 | 06:30 daily | generate-slots, fx-update, balance-due, ops-report |
 
