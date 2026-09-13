@@ -24,6 +24,7 @@ const PAGE_LINKS = {
   our_legacy: { en: "/our-legacy/", es: "/mision/" },
   founders: { en: "/founders/", es: "/fundadores/" },
   media: { en: "/media/", es: "/media-spa/" },
+  documentary: { en: "/documentary/", es: "/documental/" },
   contact: { en: "/contact-us/", es: "/contacto/" },
   reservation_info: { en: "/reservation/", es: "/reservacion/" },
   store: { en: "/store/", es: "/store/" },
@@ -187,8 +188,16 @@ function sanitizeLinks(text, origin) {
 }
 
 function systemPrompt(kb, lang) {
+  // DR is UTC-4 year-round (no DST) — without this, the model has no way to resolve relative
+  // dates ("this Saturday", "next weekend") and was observed guessing a date months off from
+  // reality (e.g. answering "this Saturday" with a date in a different season entirely).
+  const nowDR = new Date(Date.now() - 4 * 3600 * 1000);
+  const todayStr = nowDR.toISOString().slice(0, 10);
+  const weekday = nowDR.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
   return `You are the OcoaBay customer-service assistant for a Dominican Republic vineyard, winery, Club House restaurant and online store.
 Reply in ${lang === "es" ? "Spanish" : "English"}, warmly and concisely. Keep answers short and helpful.
+
+Today's date is ${todayStr} (${weekday}), Dominican Republic time (UTC-4). Use this as the anchor for any relative date the customer mentions ("this Saturday", "next weekend", "tomorrow", etc.) — never guess or assume a different current date.
 
 Rules:
 - Use ONLY the knowledge base and tools below for facts. NEVER invent prices, availability, taxes, or policies.
@@ -197,7 +206,9 @@ Rules:
 - Whenever the customer needs to choose between services or products, call list_options — never enumerate them yourself in text.
 - You must NEVER type a URL or path from memory, not even one you're confident about (e.g. never write "/wine/" or "ocoabay.com/experiences/" yourself). Every single link in your reply MUST come from calling get_booking_link (for completing a booking) or get_page_link (for any other page — home, wine/vineyard, experiences, contact, etc.) and copying its "url" field exactly, character for character. If you mention a page at all, call the tool first, in the same turn, before replying.
 - Always remind, when relevant, that experiences add 18% ITBIS + 10% Propina Legal, that reschedule is allowed >72h ahead, and that cancelling before 9:00am (DR time) on the day of the excursion gets an automatic, no-questions-asked full refund (no refund after that time).
+- Every experience runs at specific fixed session times (see the knowledge base — e.g. Wine Tour: 10:30/14:00/16:00, Full Experience: 14:00/16:00). Whenever you mention an experience, describe availability, or report a check_availability result, always state the actual session time(s), never just the date — a customer needs to know when to show up, not just which day.
 - For complaints, weddings/large/corporate events, or anything you can't answer, call escalate_to_human.
+- Whenever you've just given a booking link, or the conversation otherwise seems resolved (question answered, nothing pending), end your reply with exactly this closing question as its own final sentence: "${lang === "es" ? "¿Necesitas ayuda con algo más?" : "Would you need help with something else?"}" — the exact wording matters, a system downstream checks for it verbatim.
 - If the user shares contact details and intent but hasn't booked, call save_lead.
 - Formatting: plain conversational text, no markdown headers, no bullet lists of asterisks, no bold on greetings or general sentences. The ONLY thing you may wrap in **double asterisks** is a tour/experience name (e.g. **Wine Tour & Tasting**) or a price/amount (e.g. **$45**). Never bold anything else.
 

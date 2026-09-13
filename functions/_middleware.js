@@ -13,9 +13,17 @@ async function finalize(context, url) {
   let res = await context.next();
   const headers = new Headers(res.headers);
   if (url.hostname.endsWith(".pages.dev")) headers.set("X-Robots-Tag", "noindex, nofollow");
+  const ct = headers.get("content-type") || "";
+  if (ct.includes("text/html")) {
+    // The chat-widget injection (below) happens per-request in this middleware, not baked into
+    // the static asset — the edge cache was observed serving pre-injection HTML (cf-cache-status:
+    // HIT, zero Worker invocations) across multiple pages, silently dropping the widget site-wide.
+    // Force every HTML response through the Worker on every request. (Must be set BEFORE the
+    // Response below is constructed — Headers are copied at construction time.)
+    headers.set("Cache-Control", "no-store");
+  }
   res = new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 
-  const ct = headers.get("content-type") || "";
   if (ct.includes("text/html") && !url.pathname.startsWith("/admin")) {
     res = new HTMLRewriter()
       .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css">', { html: true }); } })

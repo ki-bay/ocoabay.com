@@ -2,14 +2,14 @@
 // Emails CS@ocoabay.com the list of bookings happening TODAY whose 100% payment isn't complete
 // (deposit paid but balance outstanding, or unpaid). Run early each operating morning.
 import { neon } from "@neondatabase/serverless";
+import { authedAdmin } from "../../_lib/auth.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 const money = (c) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((c || 0) / 100);
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const h = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || h !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: "Unauthorized" }, 401);
+  if (!authedAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
   try {
     const sql = neon(env.DATABASE_URL);
     const rows = await sql`select r.name, r.email, r.phone, r.party_size, r.balance_cents, r.pay_currency, r.pay_mode,

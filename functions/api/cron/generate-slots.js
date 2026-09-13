@@ -2,14 +2,14 @@
 // Keeps availability_slots filled N days ahead (default 60) for every active session/day service.
 // Idempotent (on conflict do nothing). DR timezone is UTC-4 (no DST).
 import { neon } from "@neondatabase/serverless";
+import { authedAdmin } from "../../_lib/auth.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 const TZ = "-04:00";
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const h = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || h !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: "Unauthorized" }, 401);
+  if (!authedAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
   try {
     const sql = neon(env.DATABASE_URL);
     const days = parseInt(new URL(request.url).searchParams.get("days") || "60", 10);

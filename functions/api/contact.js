@@ -6,9 +6,20 @@
 
 import { neon } from "@neondatabase/serverless";
 
+// Wildcard CORS previously let any third-party site's browser JS read this endpoint's response —
+// narrowed to the site's own real origins. (Doesn't stop server-side/curl abuse either way, since
+// CORS only governs browser cross-origin reads — but no reason to leave it wide open regardless.)
+const ALLOWED_ORIGINS = new Set(["https://ocoabay.com", "https://www.ocoabay.com", "https://test.ocoabay.com"]);
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin") || "";
+  const headers = { "Content-Type": "application/json" };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const cors = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
+  const cors = corsHeaders(request);
 
   try {
     let payload;
@@ -39,12 +50,9 @@ export async function onRequestPost(context) {
   }
 }
 
-export async function onRequestOptions() {
-  return new Response(null, {
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-    },
-  });
+export async function onRequestOptions(context) {
+  const headers = corsHeaders(context.request);
+  headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+  headers["Access-Control-Allow-Headers"] = "Content-Type";
+  return new Response(null, { headers });
 }

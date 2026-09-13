@@ -2,6 +2,12 @@
 // agent loop used by web chat. Thin per-channel adapters call handleInbound().
 import { runAgent } from "./agent.js";
 
+// Matches a short, standalone negative/closing reply ("no", "no gracias", "that's all"...) —
+// only meaningful right after the AI's own closing question (checked separately below), so a
+// customer mid-conversation saying "no" to something else never falsely triggers a report.
+const CLOSING_NEGATIVE_RE = /^(no|no gracias|no,\s*gracias|nada mas|nada más|eso es todo|eso seria todo|eso sería todo|no necesito nada mas|no necesito nada más|estoy bien|no por ahora|nope|no thanks|that'?s all|all good|thanks|gracias)$/i;
+const CLOSING_QUESTION_RE = /algo\s*m[aá]s|something else/i;
+
 export function detectLang(text, fallback) {
   if (fallback) return fallback;
   var t = (text || "").toLowerCase();
@@ -40,14 +46,25 @@ function formatForChannel(text, channel) {
 }
 
 export async function handleInbound(env, sql, { channel, externalId, text, name }) {
-  let conv = await sql`select id, language, status from conversations where channel = ${channel} and external_id = ${externalId}`;
-  let convId, lang;
-  if (conv.length) { convId = conv[0].id; lang = conv[0].language || "en"; }
-  else {
+  let conv = await sql`select id, language, status, transcript_sent_at from conversations where channel = ${channel} and external_id = ${externalId}`;
+  let convId, lang, transcriptSentAt = null, lastBotMessage = null;
+  if (conv.length) {
+    convId = conv[0].id; lang = conv[0].language || "en"; transcriptSentAt = conv[0].transcript_sent_at;
+    const lastAssistant = await sql`select content from messages where conversation_id = ${convId} and role = 'assistant' order by at desc limit 1`;
+    lastBotMessage = lastAssistant.length ? lastAssistant[0].content : null;
+  } else {
     lang = detectLang(text);
     const c = await sql`insert into conversations (channel, external_id, language) values (${channel}, ${externalId}, ${lang}) returning id`;
     convId = c[0].id;
     if (name) { try { await sql`insert into customers (email, name) values (${channel + ":" + externalId}, ${name}) on conflict (email) do nothing`; } catch (_) {} }
+  }
+  // The AI's system prompt always closes a finished flow by asking "¿Necesitas ayuda con algo
+  // más?" / "Would you need help with something else?" — a short negative reply to exactly that
+  // question is the signal a conversation is done, so staff get the transcript automatically
+  // instead of relying on someone remembering to check. transcript_sent_at guards against sending
+  // twice if the customer says "no" more than once.
+  if (!transcriptSentAt && lastBotMessage && CLOSING_QUESTION_RE.test(lastBotMessage) && CLOSING_NEGATIVE_RE.test((text || "").trim())) {
+    try { await emailTranscript(env, sql, convId, channel, externalId, "closed"); } catch (e) { console.log("emailTranscript (closed) failed:", e.message); }
   }
   await sql`insert into messages (conversation_id, role, content) values (${convId}, 'user', ${text})`;
   await sql`update conversations set updated_at = now() where id = ${convId}`;
@@ -59,7 +76,12 @@ export async function handleInbound(env, sql, { channel, externalId, text, name 
     const prior = await sql`select role, content from messages where conversation_id = ${convId} and role in ('user','assistant') order by at desc limit 12`;
     const history = prior.reverse().map((m) => ({ role: m.role, content: m.content || "" }));
     const t0 = Date.now();
-    const out = await runAgent(env, sql, { lang, conversationId: convId, history });
+    // origin must match exactly what get_booking_link/get_page_link build their URLs from —
+    // sanitizeLinks() strips any link whose origin doesn't match this value character-for-character,
+    // so leaving it undefined here silently deleted every real link the model wrote for
+    // WhatsApp/Instagram replies. Reads PUBLIC_URL so switching test.ocoabay.com -> ocoabay.com
+    // later is a secret change, not a code change.
+    const out = await runAgent(env, sql, { lang, conversationId: convId, history, origin: env.PUBLIC_URL || "https://ocoabay.com" });
     reply = formatForChannel(out.text || offline(lang), channel); escalated = out.escalated;
     try {
       await sql`insert into agent_runs (conversation_id, model, latency_ms, tools_called, escalated)
@@ -77,7 +99,7 @@ export async function handleInbound(env, sql, { channel, externalId, text, name 
 // Emails the full conversation transcript to customer service (bilingual). Used on human-handoff
 // and by the idle-conversation digest cron. Dedupes via conversations.transcript_sent_at.
 export async function emailTranscript(env, sql, convId, channel, externalId, reason) {
-  const to = env.TRANSCRIPT_EMAIL || "CS@ocoabay.com";
+  const to = env.CS_EMAIL || "cs@ocoabay.com";
   const conv = await sql`select language, status from conversations where id = ${convId}`;
   if (!conv.length) return;
   const lang = conv[0].language || "en";
@@ -89,10 +111,13 @@ export async function emailTranscript(env, sql, convId, channel, externalId, rea
   const { sendEmail } = await import("./email.js");
   const banner = reason === "handoff"
     ? "⚠️ Needs a human / Requiere atención humana"
+    : reason === "closed"
+    ? "✅ Conversation finished / Conversación finalizada"
     : "Conversation transcript / Transcripción de conversación";
+  const reasonTag = reason === "handoff" ? "(handoff)" : reason === "closed" ? "(finished)" : "";
   await sendEmail(env, {
     to,
-    subject: `OcoaBay CS — ${channel} ${reason === "handoff" ? "(handoff)" : ""} ${externalId || "web"}`,
+    subject: `OcoaBay CS — ${channel} ${reasonTag} ${externalId || "web"}`,
     html: `<div style="font-family:Georgia,serif;max-width:640px;color:#2b1a12">
       <h3 style="color:#6b3f2a">${banner}</h3>
       <p style="color:#777">Channel / Canal: <strong>${channel}</strong> · Contact / Contacto: ${externalId || "web visitor"} · Language / Idioma: ${lang} · Status: ${conv[0].status}</p>
@@ -121,10 +146,21 @@ export async function igFetchName(env, senderId) {
     return (j && j.name) || null;
   } catch (_) { return null; }
 }
+// Sending must go through the connected Facebook Page (POST /{PAGE_ID}/messages with a Page
+// access token) — POST /{IG_ACCOUNT_ID}/messages fails with "(#3) Application does not have the
+// capability to make this API call" even though the same token can read/receive via the IG
+// account directly. Discovered 2026-08-26 debugging session. The Page token is derived fresh from
+// the (non-expiring) system-user INSTAGRAM_TOKEN each call rather than cached as its own secret.
 export async function igSend(env, to, text) {
-  if (!env.INSTAGRAM_TOKEN || !env.IG_ACCOUNT_ID) return;
-  await fetch(`https://graph.facebook.com/v21.0/${env.IG_ACCOUNT_ID}/messages`, {
-    method: "POST", headers: { Authorization: `Bearer ${env.INSTAGRAM_TOKEN}`, "content-type": "application/json" },
+  if (!env.INSTAGRAM_TOKEN || !env.PAGE_ID) return null;
+  // Fetch OcoaBay's own Page token directly by ID — never list /me/accounts and pick from it,
+  // since that also returns OcoaWines' Page (no Messenger permissions set up there), and picking
+  // the wrong one causes an intermittent, silently-swallowed-by-the-caller send failure.
+  const pageR = await fetch(`https://graph.facebook.com/v21.0/${env.PAGE_ID}?fields=access_token&access_token=${env.INSTAGRAM_TOKEN}`);
+  const pageData = await pageR.json().catch(() => ({}));
+  if (!pageData.access_token) return null;
+  return fetch(`https://graph.facebook.com/v21.0/${env.PAGE_ID}/messages`, {
+    method: "POST", headers: { Authorization: `Bearer ${pageData.access_token}`, "content-type": "application/json" },
     body: JSON.stringify({ recipient: { id: to }, message: { text } }),
   });
 }

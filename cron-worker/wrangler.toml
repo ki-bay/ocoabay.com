@@ -13,5 +13,8 @@ TARGET_BASE = "https://ocoabay.sweet-math-09d2.workers.dev"
 #  hourly       : reminders + abandoned-cart
 #  daily 06:30  : slot top-up
 #  daily 06:30 UTC : slot top-up + FX + balance-due + ops-report
+# 2026-09-13: MIGRATED into the main `ocoabay` Worker (worker/index.js + [triggers] in
+# wrangler.worker.toml). This Worker is kept only as an emergency fallback; its triggers are
+# removed so the account's cron-trigger quota is free for the main Worker. Do not re-enable both.
 [triggers]
-crons = ["*/15 * * * *", "*/30 * * * *", "0 * * * *", "30 6 * * *"]
+crons = []

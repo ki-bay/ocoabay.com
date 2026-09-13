@@ -68,6 +68,7 @@
       add.classList.add("loading");
       api("/api/cart", { action: "add", product_id: pid, qty: qty }).then(function (c) {
         add.classList.remove("loading"); add.classList.add("added"); setBadge(c.count); openDrawer();
+        if (window.fbq) fbq("track", "AddToCart", { content_ids: [String(pid)], content_type: "product", currency: c.currency || "USD", value: (c.total_cents || 0) / 100 });
       }).catch(function () { add.classList.remove("loading"); toast("Could not add to cart"); });
       return;
     }
@@ -182,6 +183,7 @@
       if (!data.name) { if (msg) msg.textContent = "Please enter your name."; return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { if (msg) msg.textContent = "Please enter a valid email."; return; }
       if (btn) { btn.disabled = true; btn.textContent = "Placing order…"; }
+      if (window.fbq) fbq("track", "InitiateCheckout");
       api("/api/checkout", data).then(function (r) {
         if (!(r.ok && r.order_id)) { if (msg) msg.textContent = r.error || "Could not place order."; if (btn) { btn.disabled = false; btn.textContent = "Place order"; } return; }
         var oid = r.order_id;
@@ -207,6 +209,12 @@
         '<div class="row" style="border:0;font-size:18px"><span>Total</span><strong>' + money(o.total_cents, o.currency) + "</strong></div>" +
         '<a class="ocoa-btn" href="/products/" style="margin-top:16px">Continue shopping</a></div>';
       setBadge(0);
+      // sessionStorage guard: a page refresh on /order-confirmation/ must not re-fire Purchase.
+      var firedKey = "ocoa_fbq_purchase_" + o.id;
+      if (window.fbq && !sessionStorage.getItem(firedKey)) {
+        fbq("track", "Purchase", { value: (o.total_cents || 0) / 100, currency: o.currency || "USD", content_ids: (o.items || []).map(function (l) { return String(l.product_id); }), content_type: "product" });
+        sessionStorage.setItem(firedKey, "1");
+      }
     });
   }
 

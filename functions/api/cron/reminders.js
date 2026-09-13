@@ -2,13 +2,13 @@
 //  (1) Reminder email for confirmed bookings happening in the next ~24-48h (once).
 //  (2) Auto-complete bookings whose time has passed, and send a thank-you / review email.
 import { neon } from "@neondatabase/serverless";
+import { authedAdmin } from "../../_lib/auth.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const h = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || h !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: "Unauthorized" }, 401);
+  if (!authedAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
   try {
     const sql = neon(env.DATABASE_URL);
     await sql`alter table reservations add column if not exists reminded_at timestamptz`;

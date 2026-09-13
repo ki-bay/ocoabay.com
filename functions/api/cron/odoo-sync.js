@@ -2,14 +2,14 @@
 // Schedule with Authorization: Bearer <ADMIN_TOKEN>. Gated: no-op until ODOO_* secrets are set.
 import { neon } from "@neondatabase/serverless";
 import { odooConfigured, odooAuth, upsertPartner, createInvoice } from "../../_lib/odoo.js";
+import { authedAdmin } from "../../_lib/auth.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 const POST = (env) => !!env.ODOO_POST_INVOICES; // optionally auto-validate invoices
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const h = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || h !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: "Unauthorized" }, 401);
+  if (!authedAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
   if (!odooConfigured(env)) return json({ ok: true, skipped: "Odoo not configured" });
   try {
     const sql = neon(env.DATABASE_URL);

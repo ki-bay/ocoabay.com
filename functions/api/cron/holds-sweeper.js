@@ -2,13 +2,13 @@
 // (1) releases expired in-flight holds; (2) expires stale Stripe-pending reservations (>60m unpaid),
 // freeing their seats. No-Stripe "arrange payment" reservations are left for staff.
 import { neon } from "@neondatabase/serverless";
+import { authedAdmin } from "../../_lib/auth.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const h = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || h !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: "Unauthorized" }, 401);
+  if (!authedAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
   try {
     const sql = neon(env.DATABASE_URL);
 

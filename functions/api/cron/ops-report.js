@@ -2,14 +2,15 @@
 // Emails a 24h digest + ANOMALIES to ops/CS. If anomalies==0 the automation just keeps running;
 // if >0, a human reviews those specific items in the in-panel inbox and fixes what's real.
 import { neon } from "@neondatabase/serverless";
+import { authedAdmin } from "../../_lib/auth.js";
+import { recentCronFailures } from "../../_lib/cron-runs.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 const n0 = (r) => (r && r[0] && r[0].n) || 0;
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const h = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || h !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: "Unauthorized" }, 401);
+  if (!authedAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
   try {
     const sql = neon(env.DATABASE_URL);
 
@@ -26,7 +27,12 @@ export async function onRequest(context) {
     const payFail = n0(await sql`select count(*)::int n from payments where status='failed' and created_at > now() - interval '24 hours'`);
     const balanceToday = n0(await sql`select count(*)::int n from reservations where balance_cents>0 and state in ('confirmed','pending_payment') and arrival_date = (now() at time zone 'America/Santo_Domingo')::date`);
 
+    // scheduled jobs that failed in the last 24h (the automation's own heartbeat)
+    let cronFails = [];
+    try { cronFails = await recentCronFailures(sql, 24); } catch (_) {}
+
     const anomalies = [];
+    for (const f of cronFails) anomalies.push(`cron job "${f.job}" failed ${f.n}x in 24h — ${(f.last_detail || "").slice(0, 80)}`);
     if (handoff.length) anomalies.push(`${handoff.length} conversation(s) escalated to a human`);
     if (stalePending) anomalies.push(`${stalePending} booking(s) stuck in pending_payment > 2h`);
     if (payFail) anomalies.push(`${payFail} failed payment(s) in 24h`);
@@ -51,6 +57,6 @@ export async function onRequest(context) {
     let emailed = false;
     try { const { sendEmail } = await import("../../_lib/email.js"); await sendEmail(env, { to, subject: `OcoaBay ops — ${anomalies.length ? anomalies.length + " to review" : "all clear"}`, html }); emailed = true; } catch (_) {}
 
-    return json({ ok: true, anomalies: anomalies.length, escalated: handoff.length, stale_pending: stalePending, failed_payments: payFail, balance_today: balanceToday, recipient: to, emailed });
+    return json({ ok: true, anomalies: anomalies.length, cron_failures: cronFails.length, escalated: handoff.length, stale_pending: stalePending, failed_payments: payFail, balance_today: balanceToday, recipient: to, emailed });
   } catch (e) { return json({ error: e.message }, 500); }
 }

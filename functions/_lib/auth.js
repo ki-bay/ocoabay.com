@@ -5,6 +5,23 @@ const enc = new TextEncoder();
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
+// Avoids leaking token/hash content via response-time differences on a plain `===` compare —
+// same constant-time-compare pattern already used for the Meta webhook HMAC check in channels.js,
+// generalized here and reused for password-hash verification and the ADMIN_TOKEN bearer check
+// (previously duplicated with a non-timing-safe `===` across the admin API and every cron endpoint).
+export function timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export function authedAdmin(request, env) {
+  if (!env.ADMIN_TOKEN) return false;
+  const h = request.headers.get("Authorization") || "";
+  return timingSafeEqualStr(h, `Bearer ${env.ADMIN_TOKEN}`);
+}
+
 export async function hashPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
@@ -18,7 +35,7 @@ export async function verifyPassword(password, stored) {
     const salt = fromB64(saltB64);
     const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
     const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: parseInt(iter, 10), hash: "SHA-256" }, key, 256);
-    return b64(bits) === hashB64;
+    return timingSafeEqualStr(b64(bits), hashB64);
   } catch { return false; }
 }
 

@@ -164,7 +164,12 @@
   if (redirectStatus) {
     history.replaceState(null, "", location.pathname + location.search.replace(/[?&](payment_intent|payment_intent_client_secret|redirect_status)=[^&]*/g, "").replace(/^&/, "?") + location.hash);
     if (service) loadService(service); else renderPicker();
-    if (redirectStatus === "succeeded") showModal(T.thanks_generic, T.confirmed, true);
+    if (redirectStatus === "succeeded") {
+      // Page reloaded fresh after Stripe's redirect — no in-memory pricing/service state survives,
+      // so this fires without value/content params (unlike the direct-confirm path in success()).
+      if (window.fbq) fbq("track", "Schedule");
+      showModal(T.thanks_generic, T.confirmed, true);
+    }
     else showModal(T.payment_failed, "", false);
   } else if (service) loadService(service); else renderPicker();
 
@@ -375,6 +380,10 @@
   }
 
   function success(name, mode) {
+    if (window.fbq) {
+      var pr = priced();
+      fbq("track", "Schedule", pr ? { value: pr.total / 100, currency: S.currency || "USD", content_ids: [S.svc && S.svc.slug] } : {});
+    }
     showModal(T.thanks + " " + name + "!", mode === "arrange" ? T.arrange : T.confirmed, true);
     renderPicker();
   }

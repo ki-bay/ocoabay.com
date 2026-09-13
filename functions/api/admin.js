@@ -4,14 +4,12 @@
 //   POST /api/admin {action:'tracking', id, tracking}
 import { neon } from "@neondatabase/serverless";
 import { stripeApi } from "../_lib/booking.js";
+import { authedAdmin } from "../_lib/auth.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const STATUSES = ["pending_payment", "processing", "completed", "shipped", "cancelled", "refunded"];
 
-function authed(request, env) {
-  const h = request.headers.get("Authorization") || "";
-  return env.ADMIN_TOKEN && h === `Bearer ${env.ADMIN_TOKEN}`;
-}
+const authed = authedAdmin;
 
 export async function onRequestGet(context) {
   const { request, env } = context;
