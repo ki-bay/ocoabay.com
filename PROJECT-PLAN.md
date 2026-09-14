@@ -1,5 +1,8 @@
 # OcoaBay — Master Plan & Outstanding Work
 
+> **⚠️ Partly outdated (2026-09-13).** Deploy target is the `ocoabay` Worker on `test.ocoabay.com` (not pages.dev); email is Brevo; the cron scheduler now runs *inside* the Worker (the separate `ocoabay-cron` is retired); refund policy changed to: automatic refund if cancelled before 9:00 DR time on the excursion day, none after. Current operations guide: `RUNBOOK.md`; current status: `../MASTER-STATUS-2026-09-13.md`.
+
+
 Two tracks: **A) the website + booking/commerce/AI platform** (built, tested, on staging) and
 **B) Odoo HR — biometric attendance + payroll** (cloud side built, needs Odoo + hardware).
 Legend: **[YOU]** = needs your action/credentials/content · **[ME]** = I build it (no secrets needed) · **[BLOCKED]** = waiting on a [YOU] item.

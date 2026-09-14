@@ -1,5 +1,8 @@
 # OcoaBay — Go-Live / DNS Cutover Checklist
 
+> **⚠️ Partly outdated (2026-09-13).** Cutover now targets the `ocoabay` **Worker** (custom domain in `wrangler.worker.toml`), not a Pages project; secrets are Worker secrets (`wrangler secret put … --config wrangler.worker.toml`); email is Brevo (`BREVO_API_KEY`). See the go-live checklist in `RUNBOOK.md`. Current operations guide: `RUNBOOK.md`; current status: `../MASTER-STATUS-2026-09-13.md`.
+
+
 Switching `ocoabay.com` from WordPress to this Cloudflare Pages app. Do the steps
 in order. Nothing here is auto-run — the DNS change is yours to make.
 

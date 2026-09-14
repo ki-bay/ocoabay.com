@@ -99,6 +99,20 @@ export async function onRequestGet(context) {
       }
       return json({ from, to: to || null, legal_week_hours: LEGAL, employees });
     }
+    if (view === "system") {
+      // Operational view for the System tab: last cron runs + which integrations are configured
+      // (presence only, never values). /api/health (public) is fetched separately by the panel.
+      let runs = [];
+      try { runs = await sql`select job, ran_at, ok, status, ms, left(detail, 300) detail from cron_runs order by ran_at desc limit 80`; } catch (_) {}
+      const configured = {
+        stripe: !!env.STRIPE_SECRET_KEY, stripe_webhook: !!env.STRIPE_WEBHOOK_SECRET, email_brevo: !!env.BREVO_API_KEY,
+        ai_anthropic: !!env.ANTHROPIC_API_KEY, whatsapp: !!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID),
+        instagram: !!(env.INSTAGRAM_TOKEN && env.PAGE_ID), meta_webhook_secret: !!env.META_APP_SECRET,
+        odoo: !!(env.ODOO_URL && env.ODOO_API_KEY), odoo_post_invoices: !!env.ODOO_POST_INVOICES,
+        inbound_email_forward: !!env.CS_FORWARD_TO, public_url: env.PUBLIC_URL || null, cs_email: env.CS_EMAIL || null,
+      };
+      return json({ runs, configured });
+    }
     if (view === "availability") {
       const u = new URL(request.url);
       const slug = u.searchParams.get("service");

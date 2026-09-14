@@ -1,5 +1,8 @@
 # OcoaBay — Reservation & Booking System: End-to-End Process, Flow & Test Guide
 
+> **⚠️ Partly outdated (2026-09-13).** Hosting is the `ocoabay` Worker at `test.ocoabay.com`; email is Brevo; crons run inside the Worker and are logged in `cron_runs` (`/api/health`); cancellation policy is now: automatic refund before 9:00 DR time on the excursion day, no refund after; 25% deposit / USD-DOP choice exist (see `functions/api/booking/*`). Current operations guide: `RUNBOOK.md`; current status: `../MASTER-STATUS-2026-09-13.md`.
+
+
 **Audience:** technical reviewer assessing how the reservation/booking process works and testing it.
 **Scope:** the full booking lifecycle — availability, holds, reservations, payment, cancellation/reschedule, CS-agent bookings, lifecycle automation, and the AI/omnichannel layer that feeds it.
 **Stack:** Cloudflare Pages + Pages Functions (serverless `/api/*`), Neon Postgres (`@neondatabase/serverless`, HTTP driver), Stripe (hosted), Resend (email), bilingual EN/ES frontend. Money is integer **cents**; times are `timestamptz`; venue timezone is **America/Santo_Domingo (UTC−4, no DST)**.

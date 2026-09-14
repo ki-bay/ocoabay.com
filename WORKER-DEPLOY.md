@@ -1,5 +1,8 @@
 # OcoaBay — deploy as a Worker (NOT Pages)
 
+> **⚠️ Partly outdated (2026-09-13).** Entry point is now `worker/index.js` (wraps `dist-worker/index.js`, adds `scheduled()` + `email()`); `cron-worker/` is retired; email is Brevo. Current operations guide: `RUNBOOK.md`; current status: `../MASTER-STATUS-2026-09-13.md`.
+
+
 **Why:** On this Cloudflare account, **Pages Functions are never invoked on the live `*.pages.dev`** —
 every `/api/*` falls through to static and the function worker is never reached (verified by
 `wrangler pages deployment tail`: zero requests). So the booking/payment/cron/Odoo/iclock APIs do **not**

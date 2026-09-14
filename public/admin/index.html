@@ -97,6 +97,7 @@ label{font-size:13px;color:var(--muted);font-weight:600}
       <button onclick="show('newbk')" id="tab-newbk">New Booking</button>
       <button onclick="show('attend')" id="tab-attend">Attendance</button>
       <button onclick="show('export')" id="tab-export">Export</button>
+      <button onclick="show('system')" id="tab-system">System</button>
     </div>
     <div id="view-orders">
       <div class="stats" id="stats"></div>
@@ -154,6 +155,12 @@ label{font-size:13px;color:var(--muted);font-weight:600}
       <div class="tablewrap"><table id="attend"><thead><tr><th>Employee (device id)</th><th>Days</th><th>Total hrs</th><th>Regular</th><th>Overtime</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="att-detail" style="margin-top:14px"></div>
       <p style="color:var(--muted);font-size:13px;margin-top:10px">Hours are paired from biometric scan-in/scan-out. Overtime = hours beyond 44/week (DR legal). The device id maps to the Odoo employee (field <code>barcode</code>).</p>
+    </div>
+    <div id="view-system" style="display:none">
+      <div class="card" id="sys-health" style="margin-bottom:12px">Loading health…</div>
+      <div class="card" style="margin-bottom:12px"><strong>Integrations configured</strong><div id="sys-conf" style="margin-top:8px;font-size:13.5px"></div></div>
+      <div class="tablewrap"><table id="sysruns"><thead><tr><th>When (DR)</th><th>Job</th><th>Result</th><th>Status</th><th>ms</th><th>Detail</th></tr></thead><tbody></tbody></table></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:10px">Health is the same check an external uptime monitor should poll every 5 min: <code>/api/health</code>. Jobs run inside the Worker on Cloudflare cron triggers; every run is logged here.</p>
     </div>
     <div id="view-export" style="display:none">
       <div class="card">
@@ -317,7 +324,7 @@ function printSlip(id){
   w.document.close();
 }
 function show(v){
-  var views={orders:'view-orders',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export'};
+  var views={orders:'view-orders',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export',system:'view-system'};
   for(var k in views){
     document.getElementById(views[k]).style.display=(k===v?'block':'none');
     document.getElementById('tab-'+k).className=(k===v?'active':'');
@@ -328,6 +335,25 @@ function show(v){
   if(v==='convos')loadConvos();
   if(v==='newbk')csInit();
   if(v==='attend')loadAttendance();
+  if(v==='system')loadSystem();
+}
+function loadSystem(){
+  var dr=function(iso){return new Date(iso).toLocaleString('en-US',{timeZone:'America/Santo_Domingo',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})};
+  fetch('/api/health',{cache:'no-store'}).then(function(r){return r.json()}).then(function(h){
+    var el=document.getElementById('sys-health');
+    var head=h.ok?'<strong style="color:#1a7f37">✅ Healthy</strong>':'<strong style="color:#a01a1f">⚠️ Problems</strong>';
+    var probs=(h.problems||[]).map(function(p){return '<li>'+esc(p)+'</li>'}).join('');
+    var fx=h.fx?('FX USD→DOP '+h.fx.usd_dop+' ('+h.fx.age_hours+'h old)'):'';
+    var sl=h.slots?(' · slots open '+h.slots.days_ahead+' days ahead'):'';
+    el.innerHTML=head+' <small style="color:var(--muted)">checked '+dr(h.checked_at)+'</small>'+(probs?'<ul style="margin:8px 0 0 18px">'+probs+'</ul>':'')+'<div style="margin-top:8px;font-size:13.5px;color:var(--muted)">'+esc(fx+sl)+'</div>';
+  }).catch(function(){document.getElementById('sys-health').innerHTML='<strong style="color:#a01a1f">Health check unreachable</strong>'});
+  fetch('/api/admin?view=system',{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
+    var c=d.configured||{};
+    document.getElementById('sys-conf').innerHTML=Object.keys(c).map(function(k){var v=c[k];var b=typeof v==='boolean'?(v?'<span style="color:#1a7f37">on</span>':'<span style="color:#a01a1f">off</span>'):esc(String(v));return '<span style="display:inline-block;margin:3px 10px 3px 0">'+esc(k)+': '+b+'</span>'}).join('');
+    document.querySelector('#sysruns tbody').innerHTML=(d.runs||[]).map(function(r){
+      return '<tr><td>'+dr(r.ran_at)+'</td><td>'+esc(r.job)+'</td><td>'+(r.ok?'ok':'<strong style="color:#a01a1f">FAIL</strong>')+'</td><td>'+(r.status||'')+'</td><td>'+(r.ms||'')+'</td><td><small>'+esc((r.detail||'').slice(0,120))+'</small></td></tr>';
+    }).join('')||'<tr><td colspan=6>No cron runs recorded yet.</td></tr>';
+  });
 }
 var ATT={};
 function loadAttendance(){

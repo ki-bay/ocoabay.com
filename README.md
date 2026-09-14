@@ -1,5 +1,8 @@
 # OcoaBay — Static Clone (Cloudflare Pages + Neon)
 
+> **⚠️ Partly outdated (2026-09-13).** The site is deployed as a Cloudflare **Worker + Static Assets** (`npm run deploy:worker`), not Pages; email is **Brevo**, not Resend. Current operations guide: `RUNBOOK.md`; current status: `../MASTER-STATUS-2026-09-13.md`.
+
+
 A pixel-perfect static clone of **ocoabay.com**, served from Cloudflare Pages,
 with a Neon-backed API layer for forms (and, later, a real store).
 
