@@ -2,6 +2,7 @@
 // approver with every post of that week, and a signed "Approve this week" link. The link opens a
 // confirmation page (GET never changes anything — mail scanners pre-fetch links); approving is a POST.
 import { sendEmail } from "./email.js";
+import { previewToken } from "./blog.js";
 
 const SITE = "https://ocoabay.com";
 const KIND = {
@@ -37,9 +38,10 @@ export async function sendWeekDigest(env, sql, from, to) {
   const approveUrl = `${SITE}/api/social/approve?from=${from}&to=${to}&sig=${sig}`;
   const fmt = (d) => new Intl.DateTimeFormat("es-DO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d));
   const time = (d) => new Intl.DateTimeFormat("es-DO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santo_Domingo" }).format(new Date(d));
+  for (const p of posts) if (p.blog_slug) p.blog_preview = `${SITE}/blog/${p.blog_slug}/?preview=${await previewToken(env, p.blog_slug)}`;
   const rows = posts.map((p) => {
     const slides = p.slides || [];
-    const blog = p.post_id ? `<div style="margin-top:6px;font-size:13px;color:#74181B"><b>+ Blog:</b> ${esc(p.blog_title || "")} <span style="color:#6b5f58">(${esc(p.blog_status || "")})</span></div>` : "";
+    const blog = p.post_id ? `<div style="margin-top:6px;font-size:13px;color:#74181B"><b>+ Blog:</b> ${esc(p.blog_title || "")} <span style="color:#6b5f58">(${esc(p.blog_status || "")})</span>${p.blog_preview ? ` · <a href="${esc(p.blog_preview)}" style="color:#74181B">leer artículo →</a>` : ""}</div>` : "";
     return `<tr><td style="padding:14px 0;border-bottom:1px solid #e3d8cd;vertical-align:top">
       <div style="font-size:15px;font-weight:600;color:#212121;text-transform:capitalize">${esc(fmt(p.post_date))} · ${esc(time(p.scheduled_at))}</div>
       <div style="font-size:13px;color:#74181B;margin:2px 0 8px">${esc(kindLabel(p.caption, p))} · <span style="color:#6b5f58">${esc(p.status)}</span></div>
