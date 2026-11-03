@@ -24,10 +24,19 @@ async function finalize(context, url) {
   }
   res = new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 
+  // Home pages (EN "/" + "/index.html", ES "/inicio/") also get the video promo card that replaced
+  // the old Elementor popup #452.
+  if (ct.includes("text/html") && ["/", "/index.html", "/inicio/", "/inicio/index.html"].includes(url.pathname)) {
+    res = new HTMLRewriter()
+      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/promo-video.css">', { html: true }); } })
+      .on("body", { element(e) { e.append('<script src="/assets/promo-video.js" defer></script>', { html: true }); } })
+      .transform(res);
+  }
+
   if (ct.includes("text/html") && !url.pathname.startsWith("/admin")) {
     res = new HTMLRewriter()
-      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css">', { html: true }); } })
-      .on("body", { element(e) { e.append('<script src="/assets/chat.js" defer></script>', { html: true }); } })
+      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
+      .on("body", { element(e) { e.append('<script src="/assets/chat.js" defer></script><script src="/assets/elementor-fallback.js" defer></script>', { html: true }); } })
       .transform(res);
   }
   return res;

@@ -1,0 +1,41 @@
+/* Home-page video promo card — sits above the chat button (bottom-right) and slides in from the right. */
+.ocoa-promo {
+  position: fixed; right: 20px; bottom: 92px; z-index: 99990;
+  width: 320px; max-width: calc(100vw - 40px); box-sizing: border-box;
+  background: #fff; color: #2b1a12; border-radius: 14px; padding: 14px 14px 16px;
+  box-shadow: 0 14px 40px rgba(43, 26, 18, .22);
+  font-family: "Barlow", system-ui, sans-serif;
+  transform: translateX(calc(100% + 40px)); opacity: 0;
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .45s ease;
+}
+.ocoa-promo.is-open { transform: none; opacity: 1; }
+/* The WordPress theme styles every <button> (padding, dark-red fill, tiny font) — reset it here. */
+.ocoa-promo button.ocoa-promo__close {
+  all: unset; box-sizing: border-box;
+  position: absolute; top: 22px; right: 22px; z-index: 2; width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(255,255,255,.92); color: #6b3f2a;
+  font: 400 22px/1 system-ui, sans-serif; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
+.ocoa-promo button.ocoa-promo__close:hover { background: #fff; color: #8a2b2b; }
+.ocoa-promo button.ocoa-promo__close:focus-visible { outline: 2px solid #8a2b2b; outline-offset: 2px; }
+.ocoa-promo__media { position: relative; display: block; border-radius: 10px; overflow: hidden; }
+.ocoa-promo__media img { display: block; width: 100%; height: auto; }
+.ocoa-promo__play {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  border-radius: 50%; background: rgba(138, 43, 43, .88);
+}
+.ocoa-promo__play::after {
+  content: ""; position: absolute; left: 21px; top: 16px;
+  border-style: solid; border-width: 10px 0 10px 16px; border-color: transparent transparent transparent #fff;
+}
+.ocoa-promo__title { margin: 12px 0 6px; font-size: 17px; line-height: 1.25; font-weight: 600; text-wrap: balance; color: #2b1a12; }
+.ocoa-promo__body { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: #5a4a42; }
+.ocoa-promo__cta {
+  display: inline-block; padding: 9px 18px; border: 1px solid #8a2b2b; border-radius: 4px;
+  color: #8a2b2b; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none;
+}
+.ocoa-promo__cta:hover, .ocoa-promo__cta:focus-visible { background: #8a2b2b; color: #fff; }
+@media (max-width: 480px) { .ocoa-promo { right: 12px; left: 12px; width: auto; bottom: 88px; } }
+@media (prefers-reduced-motion: reduce) { .ocoa-promo { transition: none; } }

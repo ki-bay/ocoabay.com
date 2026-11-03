@@ -28,6 +28,30 @@ main{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:18px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
 .tabs button{flex:0 0 auto;background:#fff;color:var(--ink);border:1px solid var(--line);padding:9px 16px;border-radius:20px;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .tabs button.active{background:var(--ocoa);color:#fff;border-color:var(--ocoa)}
+.meta-assets{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:14px}
+.meta-assets h3{margin:0 18px 0 0;font-size:14px;width:100%}
+.asset{display:flex;gap:10px;align-items:center;min-width:200px}
+.asset img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
+.asset .ico{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--soft);font-weight:700;color:var(--ocoa)}
+.asset small{display:block;color:var(--muted)}
+.asset .ok{color:#1a7a3c;font-weight:600}
+.fb-connect{width:100%;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:12px}
+.fb-connect small{color:var(--muted)}
+.fb-btn{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:#1877F2;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer}
+.fb-btn span{font-family:Helvetica,Arial,sans-serif;font-weight:700;font-size:17px;line-height:1}
+.fb-btn:focus-visible{outline:3px solid #9cc3ff;outline-offset:2px}
+.fb-btn:disabled{opacity:.7;cursor:wait}
+.fb-note{padding:8px 11px;border-radius:8px;background:var(--soft);font-size:13.5px}
+.fb-note.ok{background:#e7f5ec;color:#1a7a3c;font-weight:600}
+.fb-note.err{background:#fdecea;color:#b3261e}
+.perm{display:inline-block;padding:1px 7px;margin:1px 2px;border-radius:10px;background:#e7f5ec;color:#1a7a3c;font-size:12px;font-weight:600}
+.perm.no{background:#fdecea;color:#b3261e}
+.chan-badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;background:var(--soft);color:var(--ocoa-d)}
+.msg{margin:8px 0;padding:8px 11px;border-radius:10px;max-width:85%}
+.msg.user{background:#f3f0ee}
+.msg.assistant{background:#fbf5f5;margin-left:auto}
+.msg.agent_human{background:#e8f5ec;margin-left:auto}
+.msg .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.02em;margin-bottom:2px}
 
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:120px}
@@ -97,6 +121,7 @@ label{font-size:13px;color:var(--muted);font-weight:600}
       <button onclick="show('newbk')" id="tab-newbk">New Booking</button>
       <button onclick="show('attend')" id="tab-attend">Attendance</button>
       <button onclick="show('export')" id="tab-export">Export</button>
+      <button onclick="show('social')" id="tab-social">Social</button>
       <button onclick="show('system')" id="tab-system">System</button>
     </div>
     <div id="view-orders">
@@ -118,9 +143,11 @@ label{font-size:13px;color:var(--muted);font-weight:600}
       <div class="tablewrap"><table id="avail"><thead><tr><th>When</th><th>Service</th><th>Slot</th><th>Cap</th><th>Booked</th><th>Held</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
     <div id="view-convos" style="display:none">
+      <div id="meta-assets" class="card meta-assets" aria-live="polite"><small style="color:var(--muted)">Loading connected Meta accounts…</small></div>
       <div class="tabs" style="margin-bottom:10px">
         <button onclick="convoFilter('open')" id="cf-open" class="active">Open</button>
         <button onclick="convoFilter('closed')" id="cf-closed">History</button>
+        <button onclick="convoFilter('instagram')" id="cf-instagram">Instagram</button>
         <button onclick="convoFilter('whatsapp')" id="cf-whatsapp">WhatsApp</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr;gap:16px" id="convo-grid">
@@ -155,6 +182,11 @@ label{font-size:13px;color:var(--muted);font-weight:600}
       <div class="tablewrap"><table id="attend"><thead><tr><th>Employee (device id)</th><th>Days</th><th>Total hrs</th><th>Regular</th><th>Overtime</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="att-detail" style="margin-top:14px"></div>
       <p style="color:var(--muted);font-size:13px;margin-top:10px">Hours are paired from biometric scan-in/scan-out. Overtime = hours beyond 44/week (DR legal). The device id maps to the Odoo employee (field <code>barcode</code>).</p>
+    </div>
+    <div id="view-social" style="display:none">
+      <div class="card" id="soc-summary" style="margin-bottom:12px">Loading posts…</div>
+      <div id="soc-list"></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:10px">Daily carousel on Instagram @ocoabayrd + Facebook OcoaBay (weekdays 12:30, weekends/holidays 09:00 DR). Only <b>approved</b> posts are published; a post not approved before its time is skipped. Every Friday 10:00 the approver gets next week's posts by email.</p>
     </div>
     <div id="view-system" style="display:none">
       <div class="card" id="sys-health" style="margin-bottom:12px">Loading health…</div>
@@ -210,7 +242,8 @@ function load(){
     ORDERS={}; (d.orders||[]).forEach(function(o){ORDERS[o.id]=o;});
     ORDER_STATUSES=d.statuses;
     renderOrders();
-    show('orders');
+    // Back from the Facebook login (Connect with Facebook) -> open Conversations, where the result shows.
+    show(/[?&]meta=/.test(location.search)?'convos':'orders');
   }).catch(function(){document.getElementById('login-msg').className='err';document.getElementById('login-msg').textContent='Sign-in expired or invalid.'});
 }
 function renderOrders(){
@@ -324,7 +357,7 @@ function printSlip(id){
   w.document.close();
 }
 function show(v){
-  var views={orders:'view-orders',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export',system:'view-system'};
+  var views={orders:'view-orders',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export',social:'view-social',system:'view-system'};
   for(var k in views){
     document.getElementById(views[k]).style.display=(k===v?'block':'none');
     document.getElementById('tab-'+k).className=(k===v?'active':'');
@@ -336,6 +369,72 @@ function show(v){
   if(v==='newbk')csInit();
   if(v==='attend')loadAttendance();
   if(v==='system')loadSystem();
+  if(v==='social')loadSocial();
+}
+// Social tab: the daily Instagram/Facebook carousels (approve / skip / edit caption), grouped by week.
+var SOC={from:null,to:null,posts:[]};
+var SOC_STATUS={pending:['Waiting for approval','#9a6b00','#fff4d6'],approved:['Approved · will post','#1a7a3c','#e7f5ec'],published:['Published','#1d4fa0','#e7f0fe'],
+  skipped:['Skipped','#6b5f58','#f1ebe4'],failed:['Failed','#b3261e','#fdecea'],publishing:['Publishing…','#1d4fa0','#e7f0fe'],missed:['Missed (too late)','#6b5f58','#f1ebe4']};
+function socDay(d){return new Date(d).toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}
+function socTime(d){return new Date(d).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santo_Domingo'})}
+function socWeekStart(d){var x=new Date(d);var k=(x.getUTCDay()+6)%7;x.setUTCDate(x.getUTCDate()-k);return x.toISOString().slice(0,10)}
+function loadSocial(from,to){
+  var q=from?('&from='+from+'&to='+to):'';
+  fetch('/api/admin?view=social'+q,{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
+    SOC=d;
+    var t={};(d.totals||[]).forEach(function(x){t[x.status]=x});
+    var all=(d.totals||[]).reduce(function(a,x){return a+x.n},0);
+    var last=(d.totals||[]).reduce(function(a,x){return x.last>a?x.last:a},'');
+    document.getElementById('soc-summary').innerHTML='<strong>'+all+' daily posts planned</strong> · until '+esc(last?socDay(last):'—')+
+      ' · '+Object.keys(SOC_STATUS).filter(function(k){return t[k]}).map(function(k){return esc(SOC_STATUS[k][0])+': '+t[k].n}).join(' · ')+
+      '<br><small>Instagram: <span class="ok" style="color:#1a7a3c;font-weight:600">ready</span> · Facebook: '+(d.facebook_ready?'<span style="color:#1a7a3c;font-weight:600">ready</span>':'<span style="color:#b3261e;font-weight:600">waiting for token (pages_manage_posts)</span> — posts go to Instagram only until then')+'</small>'+
+      '<div style="margin-top:8px"><button class="btn" onclick="loadSocial()">Next 2 weeks</button> <button class="btn" style="background:#8a7a6f" onclick="loadSocial(\'2026-11-01\',\'2027-03-01\')">Whole calendar</button></div>';
+    var weeks={};(d.posts||[]).forEach(function(p){var w=socWeekStart(p.post_date);(weeks[w]=weeks[w]||[]).push(p)});
+    document.getElementById('soc-list').innerHTML=Object.keys(weeks).sort().map(function(w){
+      var ps=weeks[w], pend=ps.filter(function(p){return p.status==='pending'});
+      var end=new Date(new Date(w).getTime()+6*864e5).toISOString().slice(0,10);
+      return '<div class="card" style="margin-bottom:14px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">'+
+        '<strong>Week of '+esc(socDay(w))+'</strong><span>'+(pend.length?'<button class="btn" onclick="socSet(['+pend.map(function(p){return p.id}).join(',')+'],\'approved\')">Approve week ('+pend.length+')</button> ':'')+
+        '<button class="btn" style="background:#8a7a6f" onclick="socDigest(\''+w+'\',\''+end+'\')">Email this week to approver</button></span></div>'+
+        ps.map(socRow).join('')+'</div>';
+    }).join('')||'<div class="card">No posts in this range.</div>';
+  });
+}
+function socRow(p){
+  var st=SOC_STATUS[p.status]||[p.status,'#444','#eee'];
+  var slides=(p.slides||[]).map(function(u){return '<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt="" loading="lazy" style="width:72px;height:90px;object-fit:cover;border-radius:4px;margin-right:4px"></a>'}).join('');
+  var editable=['pending','approved','failed','skipped'].indexOf(p.status)>-1;
+  var actions=p.status==='pending'?'<button class="btn" onclick="socSet(['+p.id+'],\'approved\')">Approve</button> <button class="btn" style="background:#8a7a6f" onclick="socSet(['+p.id+'],\'skipped\')">Skip</button>':
+    p.status==='approved'?'<button class="btn" style="background:#8a7a6f" onclick="socSet(['+p.id+'],\'pending\')">Undo approval</button>':
+    (p.status==='skipped'||p.status==='failed')?'<button class="btn" onclick="socSet(['+p.id+'],\'approved\')">'+(p.status==='failed'?'Retry':'Approve again')+'</button>':'';
+  var links=(p.ig_permalink?'<a href="'+esc(p.ig_permalink)+'" target="_blank" rel="noopener">Instagram ↗</a> ':'')+(p.fb_permalink?'<a href="'+esc(p.fb_permalink)+'" target="_blank" rel="noopener">Facebook ↗</a>':'');
+  var blog=p.post_id?'<div style="font-size:13px;margin-top:4px">+ Blog article: <b>'+esc(p.blog_title||'')+'</b> ('+esc(p.blog_status||'')+') '+(p.blog_preview?'<a href="'+esc(p.blog_preview)+'" target="_blank" rel="noopener">preview ↗</a>':'')+'</div>':'';
+  return '<div style="display:flex;flex-wrap:wrap;gap:14px;padding:12px 0;border-top:1px solid var(--line)">'+
+    '<div style="min-width:150px"><strong>'+esc(socDay(p.post_date))+'</strong> · '+esc(socTime(p.scheduled_at))+'<br>'+
+    '<span style="display:inline-block;margin-top:4px;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;color:'+st[1]+';background:'+st[2]+'">'+esc(st[0])+'</span>'+
+    (p.error?'<div style="font-size:12px;color:#b3261e;margin-top:4px;max-width:220px">'+esc(p.error)+'</div>':'')+'<div style="margin-top:6px">'+actions+'</div><div style="font-size:13px;margin-top:4px">'+links+'</div></div>'+
+    '<div>'+slides+'</div>'+
+    '<div style="flex:1;min-width:260px"><textarea id="soc-cap-'+p.id+'" rows="5" style="width:100%;box-sizing:border-box;font-size:13px"'+(editable?'':' disabled')+'>'+esc(p.caption||'')+'</textarea>'+
+    (editable?'<button class="btn" style="background:#8a7a6f;margin-top:4px" onclick="socCaption('+p.id+')">Save caption</button> <span id="soc-msg-'+p.id+'" style="font-size:12px"></span>':'')+blog+'</div></div>';
+}
+function socSet(ids,status){
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'social_status',ids:ids,status:status})}).then(function(r){return r.json()}).then(function(d){
+    if(d.error)alert(d.error); loadSocial(SOC.from,SOC.to);
+  });
+}
+function socCaption(id){
+  var cap=document.getElementById('soc-cap-'+id).value, p=(SOC.posts||[]).filter(function(x){return x.id===id})[0]||{};
+  // Facebook text = same caption, with the clickable link kept from the generated version.
+  var link=((p.fb_text||'').match(/https:\/\/ocoabay\.com\/[^\s]*/)||[''])[0];
+  var fb=link?cap.replace(/ocoabay\.com\/reservacion\n\(también en el link de la bio\)/,link):cap;
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'social_caption',id:id,caption:cap,fb_text:fb})}).then(function(r){return r.json()}).then(function(d){
+    document.getElementById('soc-msg-'+id).textContent=d.error?d.error:'Saved ✓';
+  });
+}
+function socDigest(from,to){
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'social_digest',from:from,to:to})}).then(function(r){return r.json()}).then(function(d){
+    alert(d.sent?('Email sent to '+d.to+' ('+d.posts+' posts, '+d.pending+' waiting).'):('Not sent: '+(d.reason||d.error||'unknown')));
+  });
 }
 function loadSystem(){
   var dr=function(iso){return new Date(iso).toLocaleString('en-US',{timeZone:'America/Santo_Domingo',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})};
@@ -378,17 +477,63 @@ function attDetail(uid){
   document.getElementById('att-detail').innerHTML='<h3 style="margin:8px 0">'+uid+' — scan pairs</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Hours</th></tr></thead><tbody>'+(rows||'<tr><td colspan=4>No completed pairs.</td></tr>')+'</tbody></table></div>';
 }
 var CONVOS=[], CONVO_TAB='open';
+var CHANNEL_LABEL={instagram:'Instagram',whatsapp:'WhatsApp',web:'Website chat',email:'Email'};
 function loadConvos(){
   fetch('/api/admin?view=conversations',{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
     CONVOS=d.conversations||[];
     renderConvos();
   });
+  loadMetaAssets();
+}
+// "Connected Meta accounts" panel — shows which Facebook Page / Instagram account / WhatsApp number
+// staff replies are sent from (read live from Meta; also what App Review needs to see).
+function loadMetaAssets(){
+  var box=document.getElementById('meta-assets'); if(!box)return;
+  fetch('/api/admin?view=meta_assets',{headers:hdr()}).then(function(r){return r.json()}).then(function(a){
+    function card(img,initial,title,line1,line2){
+      return '<div class="asset">'+(img?'<img src="'+esc(img)+'" alt="">':'<span class="ico">'+initial+'</span>')+
+        '<div><strong>'+esc(title)+'</strong><small>'+line1+'</small>'+(line2?'<small>'+line2+'</small>':'')+'</div></div>';
+    }
+    var parts=['<h3>Connected Meta accounts <small style="font-weight:400;color:var(--muted)">— replies are sent from these</small></h3>'];
+    if(a.page&&!a.page.error) parts.push(card(a.page.picture,'f','Facebook Page: '+a.page.name,'Page ID '+esc(a.page.id),'<span class="ok">● Connected</span>'));
+    else parts.push(card(null,'f','Facebook Page','<span style="color:#b3261e">'+esc((a.page&&a.page.error)||'Not connected')+'</span>'));
+    if(a.instagram) parts.push(card(a.instagram.picture,'ig','Instagram: @'+a.instagram.username,'Account ID '+esc(a.instagram.id),'<span class="ok">● Direct messages enabled</span>'));
+    if(a.whatsapp&&!a.whatsapp.error) parts.push(card(null,'wa','WhatsApp: '+a.whatsapp.number,esc(a.whatsapp.name||''),'<span class="ok">● Cloud API</span>'));
+    parts.push('<small style="width:100%;color:var(--muted)">Authentication: '+esc(a.auth||'')+'</small>');
+    var q=new URLSearchParams(location.search), res=q.get('meta'), lg=a.login;
+    var note=res==='connected'?'<div class="fb-note ok">✓ Facebook login completed — permissions granted below.</div>':
+      res==='cancelled'?'<div class="fb-note">Facebook login was cancelled. Nothing was changed.</div>':
+      res==='error'?'<div class="fb-note err">Facebook login failed: '+esc(q.get('reason')||'unknown error')+'</div>':'';
+    var grant=lg?'<small>Last authorized by <strong>'+esc(lg.fb_user_name||'')+'</strong> on '+esc(new Date(lg.at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}))+
+      ' · Pages: '+esc((lg.pages||[]).map(function(p){return p.name+(p.instagram?' (@'+p.instagram.username+')':'')}).join(', ')||'none')+'</small>'+
+      (lg.pages||[]).filter(function(p){return p.instagram&&p.webhooks}).map(function(p){var w=p.webhooks;
+        return '<small>Webhooks for '+esc(p.name)+' (pages_manage_metadata): '+(w.subscribed?'<span class="perm">✓ subscribed</span> '+esc((w.fields||[]).join(', ')):'<span class="perm no">'+esc(w.error||'not subscribed')+'</span>')+'</small>'}).join('')+
+      '<small>Permissions used for Instagram messaging: '+META_PERMS.map(function(g){var ok=(lg.granted||[]).indexOf(g)>-1;return '<span class="perm'+(ok?'':' no')+'" title="'+esc(PERM_HELP[g])+'">'+(ok?'✓ ':'✗ ')+esc(g)+'</span>'}).join(' ')+'</small>'+
+      '<small style="font-size:11.5px">'+META_PERMS.map(function(g){return '<b>'+esc(g)+'</b>: '+esc(PERM_HELP[g])}).join(' · ')+'</small>'+
+      ((lg.declined||[]).length?'<small style="color:#b3261e">Declined: '+esc(lg.declined.join(', '))+'</small>':''):
+      '<small>Not authorized yet. A Page admin clicks the button, logs in with Facebook and approves the permissions.</small>';
+    parts.push('<div class="fb-connect">'+note+'<button class="fb-btn" onclick="metaConnect(this)" title="Opens the Facebook login: a Page admin approves access to the Page and Instagram messages">'+
+      '<span aria-hidden="true">f</span> Connect with Facebook</button>'+grant+'</div>');
+    box.innerHTML=parts.join('');
+  }).catch(function(){ box.innerHTML='<small style="color:#b3261e">Could not load connected Meta accounts.</small>'; });
+}
+// The permissions requested in App Review for the Instagram inbox (Facebook Login configuration
+// "OcoaBay Instagram inbox"), with a plain-English explanation shown as captions/tooltips.
+var META_PERMS=['pages_show_list','pages_manage_metadata','instagram_basic','instagram_manage_messages'];
+var PERM_HELP={pages_show_list:'lists the Facebook Pages you manage so you can pick OcoaBay',
+  pages_manage_metadata:'subscribes the Page to message notifications (webhooks)',
+  instagram_basic:'reads the connected Instagram account name and picture',
+  instagram_manage_messages:'receives customer Instagram DMs and sends replies from this panel'};
+// Starts the Facebook login + permission dialog; Facebook redirects back to /admin/?meta=connected.
+function metaConnect(btn){
+  btn.disabled=true; btn.lastChild.textContent=' Opening Facebook…';
+  fetch('/api/admin/meta-connect',{method:'POST',headers:hdr()}).then(function(r){return r.json()}).then(function(d){
+    if(d.url) location.href=d.url; else throw 0;
+  }).catch(function(){ btn.disabled=false; btn.lastChild.textContent=' Connect with Facebook'; alert('Could not start the Facebook login.'); });
 }
 function convoFilter(tab){
   CONVO_TAB=tab;
-  document.getElementById('cf-open').className=tab==='open'?'active':'';
-  document.getElementById('cf-closed').className=tab==='closed'?'active':'';
-  document.getElementById('cf-whatsapp').className=tab==='whatsapp'?'active':'';
+  ['open','closed','instagram','whatsapp'].forEach(function(t){ document.getElementById('cf-'+t).className=tab===t?'active':''; });
   document.getElementById('convo-thread').innerHTML='<em>Select a conversation.</em>'; CONV_ID=null;
   renderConvos();
 }
@@ -397,10 +542,14 @@ function renderConvos(){
   var open=nonWa.filter(function(c){return c.status!=='closed'});
   var closed=nonWa.filter(function(c){return c.status==='closed'});
   var whatsapp=CONVOS.filter(function(c){return c.channel==='whatsapp'});
+  // Channel tabs: newest activity first (handoffs are already flagged by colour; the Open tab keeps them on top).
+  var byRecent=function(a,b){return new Date(b.updated_at)-new Date(a.updated_at)};
+  var instagram=CONVOS.filter(function(c){return c.channel==='instagram'}).sort(byRecent);
   document.getElementById('cf-open').textContent='Open ('+open.length+')';
   document.getElementById('cf-closed').textContent='History ('+closed.length+')';
+  document.getElementById('cf-instagram').textContent='Instagram ('+instagram.length+')';
   document.getElementById('cf-whatsapp').textContent='WhatsApp ('+whatsapp.length+')';
-  var list=CONVO_TAB==='closed'?closed:(CONVO_TAB==='whatsapp'?whatsapp:open);
+  var list=CONVO_TAB==='closed'?closed:(CONVO_TAB==='whatsapp'?whatsapp:(CONVO_TAB==='instagram'?instagram:open));
   var tb=document.querySelector('#convos tbody');
   tb.innerHTML=list.map(function(c){
     var hl=c.status==='handoff'?' style="background:#fff4e8"':'';
@@ -409,41 +558,55 @@ function renderConvos(){
     // Action is decided per-row by that row's own status now, not the tab — the WhatsApp tab
     // mixes open and closed conversations together in one list, unlike Open/History.
     var actionBtn=c.status==='closed'?'<button class="btn" onclick="reopenConvo(\''+c.id+'\')" style="background:#8a7a6f">Reopen</button>':'<button class="btn" onclick="closeConvo(\''+c.id+'\')">Mark done</button>';
-    return '<tr'+hl+'><td>'+contact+'</td><td>'+esc(c.channel)+'</td><td>'+esc(c.status)+'</td><td><small>'+esc((c.last_user||'').slice(0,40))+'</small></td><td>'+c.msgs+
+    return '<tr'+hl+'><td>'+contact+'</td><td><span class="chan-badge">'+esc(CHANNEL_LABEL[c.channel]||c.channel)+'</span></td><td>'+esc(c.status)+'</td><td><small>'+esc((c.last_user||'').slice(0,40))+'</small></td><td>'+c.msgs+
       '</td><td><button class="btn" onclick="viewConvo(\''+c.id+'\')">View</button> '+actionBtn+'</td></tr>';
-  }).join('')||'<tr><td colspan=6>'+(CONVO_TAB==='closed'?'No completed conversations yet.':(CONVO_TAB==='whatsapp'?'No WhatsApp conversations yet.':'No open conversations.'))+'</td></tr>';
+  }).join('')||'<tr><td colspan=6>'+(CONVO_TAB==='closed'?'No completed conversations yet.':(CONVO_TAB==='whatsapp'?'No WhatsApp conversations yet.':(CONVO_TAB==='instagram'?'No Instagram conversations yet.':'No open conversations.')))+'</td></tr>';
 }
 var CONV_ID=null;
 function viewConvo(id){
   CONV_ID=id;
   fetch('/api/admin?view=conversation&id='+encodeURIComponent(id),{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
+    var ROLE={user:['Customer','#74181B'],assistant:['AI assistant (automatic reply)','#8a7a6f'],agent_human:['Staff (sent from this panel)','#1a7a3c']};
     var thread=(d.messages||[]).map(function(m){
-      var who=m.role==='user'?'#74181B':(m.role==='agent_human'?'#1a7a3c':'#8a7a6f');
-      var label=m.role==='agent_human'?'you':m.role;
-      return '<p style="margin:6px 0"><strong style="color:'+who+'">'+label+':</strong> '+esc(m.content)+'</p>';
+      var r=ROLE[m.role]||[m.role,'#8a7a6f'];
+      var when=m.at?new Date(m.at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}):'';
+      return '<div class="msg '+esc(m.role)+'"><span class="who" style="color:'+r[1]+'">'+r[0]+' <span style="font-weight:400;color:var(--muted)">· '+esc(when)+'</span></span>'+esc(m.content)+'</div>';
     }).join('')||'<em>No messages.</em>';
-    var refBadge=d.reference?'<div style="margin-bottom:10px"><small style="background:var(--soft);color:var(--ocoa-d);padding:4px 10px;border-radius:20px;font-weight:600">'+esc(d.reference)+'</small></div>':'';
-    document.getElementById('convo-thread').innerHTML=refBadge+thread+
+    var ch=d.channel||'web', chName=CHANNEL_LABEL[ch]||ch;
+    var who=d.contact_name||d.external_id||'customer';
+    var header='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="chan-badge">'+esc(chName)+'</span><strong>'+esc(who)+'</strong>'+
+      (d.reference?'<small style="background:var(--soft);color:var(--ocoa-d);padding:4px 10px;border-radius:20px;font-weight:600">'+esc(d.reference)+'</small>':'')+'</div>';
+    var how={instagram:'Sends as an Instagram Direct Message from the connected account — the customer receives it in their Instagram app.',
+             whatsapp:'Sends as a WhatsApp message from the connected business number.',
+             email:'Sends by email.', web:'Website chat has no live connection — the reply is emailed to the customer.'}[ch]||'';
+    var btnLabel={instagram:'Send on Instagram',whatsapp:'Send on WhatsApp'}[ch]||'Send to customer';
+    document.getElementById('convo-thread').innerHTML=header+thread+
       '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">'+
-      '<label>Reply — sends to the customer\'s email</label>'+
-      '<textarea id="reply-text" rows="2" style="width:100%;box-sizing:border-box;margin-top:4px" placeholder="Type your reply…"></textarea>'+
-      '<button class="btn" id="reply-btn" onclick="sendReply()" style="margin-top:6px">Send to customer</button>'+
+      '<label for="reply-text">Reply via '+esc(chName)+'</label>'+
+      '<small style="display:block;color:var(--muted);margin:2px 0 6px">'+esc(how)+'</small>'+
+      '<textarea id="reply-text" rows="2" style="width:100%;box-sizing:border-box" placeholder="Type your reply…"></textarea>'+
+      '<button class="btn" id="reply-btn" data-label="'+esc(btnLabel)+'" onclick="sendReply()" style="margin-top:6px">'+esc(btnLabel)+'</button>'+
       '<div id="reply-status" style="margin-top:8px;font-size:13px"></div></div>';
+    // The thread sits below a long conversation list: bring it on screen, newest message visible.
+    var box=document.getElementById('convo-thread');
+    box.scrollTop=box.scrollHeight;
+    box.scrollIntoView({behavior:'smooth',block:'start'});
   });
 }
 function sendReply(){
   var box=document.getElementById('reply-text'), t=(box.value||'').trim(); if(!t||!CONV_ID)return;
   var btn=document.getElementById('reply-btn'), status=document.getElementById('reply-status');
+  var label=btn.getAttribute('data-label')||'Send to customer';
   btn.disabled=true; btn.textContent='Sending…'; status.textContent=''; status.className='';
   fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'send_message',id:CONV_ID,text:t})})
     .then(function(r){return r.json()}).then(function(d){
-      btn.disabled=false; btn.textContent='Send to customer';
+      btn.disabled=false; btn.textContent=label;
       if(d.error){ status.className='err'; status.textContent=d.error; return; }
-      if(d.delivered){ status.className='ok-msg'; status.textContent='Sent to '+(d.to||'customer')+'.'; box.value=''; }
+      if(d.delivered){ status.className='ok-msg'; status.textContent='✓ Delivered — accepted by '+(label.replace('Send on ','')||'the channel')+'.'; box.value=''; }
       else { status.className='err'; status.textContent=d.delivery_error||'Saved, but could not be delivered.'; }
       loadConvos();
-      setTimeout(function(){ if(CONV_ID)viewConvo(CONV_ID); }, 1400); // let the confirmation be visible before the thread re-renders
-    }).catch(function(){ btn.disabled=false; btn.textContent='Send to customer'; status.className='err'; status.textContent='Network error — please try again.'; });
+      setTimeout(function(){ if(CONV_ID)viewConvo(CONV_ID); }, 1800); // let the confirmation be visible before the thread re-renders
+    }).catch(function(){ btn.disabled=false; btn.textContent=label; status.className='err'; status.textContent='Network error — please try again.'; });
 }
 function closeConvo(id){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'conv_status',id:id,status:'closed'})}).then(function(){loadConvos()})}
 function reopenConvo(id){fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'conv_status',id:id,status:'open'})}).then(function(){loadConvos()})}

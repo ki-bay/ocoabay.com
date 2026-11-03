@@ -1,0 +1,7 @@
+# Probe Worker for the ocoabay.com uptime monitor — see index.js for why it exists.
+# Deploy: npx wrangler deploy --config monitor-worker/wrangler.toml
+# No public URL, no routes, no cron: only reachable via the "MONITOR" service binding in ../wrangler.worker.toml.
+name = "ocoabay-monitor"
+main = "index.js"
+compatibility_date = "2024-09-23"
+workers_dev = false

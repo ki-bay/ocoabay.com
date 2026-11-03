@@ -17,8 +17,8 @@ export function detectLang(text, fallback) {
 
 function offline(lang) {
   return lang === "es"
-    ? "¡Hola! En este momento el asistente no está disponible. Reserva en https://ocoabay.com/book/ o llama al +1 (849) 876-6563."
-    : "Hi! Our assistant is offline right now. Book at https://ocoabay.com/book/ or call +1 (849) 876-6563.";
+    ? "¡Hola! En este momento el asistente no está disponible. Reserva en https://ocoabay.com/book/ o llama al +1 (809) 866-1007."
+    : "Hi! Our assistant is offline right now. Book at https://ocoabay.com/book/ or call +1 (809) 866-1007.";
 }
 
 // Meta (WhatsApp/Instagram) webhook signature check: X-Hub-Signature-256: sha256=<hmac>.
@@ -128,11 +128,22 @@ export async function emailTranscript(env, sql, convId, channel, externalId, rea
 
 // Outbound senders (no-op until creds set).
 export async function waSend(env, to, text) {
-  if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_ID) return;
-  await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_ID}/messages`, {
-    method: "POST", headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: text } }),
-  });
+  if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_ID) return { status: 0, body: "whatsapp not configured" };
+  if (!text) return { status: 0, body: "empty reply" };
+  const post = async (version, addr) => {
+    const r = await fetch(`https://graph.facebook.com/${version}/${env.WHATSAPP_PHONE_ID}/messages`, {
+      method: "POST", headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...addr, type: "text", text: { body: text } }),
+    });
+    // Meta's error body is the only diagnostic we get (token scope, unregistered number, 24h window…).
+    return { status: r.status, body: (await r.text().catch(() => "")).slice(0, 300), addr: Object.keys(addr)[0] };
+  };
+  // Phone-number recipients use "to". Accounts that adopted a WhatsApp username reach us as a
+  // business-scoped user ID (BSUID, e.g. "DO.1603…", webhook field from_user_id) and must be
+  // addressed with "recipient" — "to" is phone-only and Meta would read the digits as a number.
+  // https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids/
+  const addr = /^\d+$/.test(String(to)) ? { to } : { recipient: to };
+  return post("v24.0", addr);
 }
 // Instagram's messaging webhook (unlike WhatsApp's) never includes the sender's profile name in
 // the event itself — without this, every IG conversation would show up in admin under just their

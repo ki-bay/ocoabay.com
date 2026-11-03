@@ -6,17 +6,17 @@
 
 // Schedule -> jobs (Cloudflare cron strings, UTC; DR is UTC-4).
 export const SCHEDULES = {
-  "*/15 * * * *": ["holds-sweeper", "attendance-replay"],
+  "*/15 * * * *": ["holds-sweeper", "attendance-replay", "social-publish"],
   "5,35 * * * *": ["cs-digest"],   // offset from the :00/:15/:30 ticks so it never coincides with other batches
-  "0 * * * *": ["reminders", "abandoned", "odoo-sync"],
+  "0 * * * *": ["reminders", "abandoned", "odoo-sync", "social-weekly"],
   "30 6 * * *": ["generate-slots", "fx-update", "balance-due", "ops-report"],
 };
 
 // Expected cadence per job in minutes (used for staleness checks in /api/health).
 export const JOB_INTERVAL_MIN = {
-  "holds-sweeper": 15, "attendance-replay": 15,
+  "holds-sweeper": 15, "attendance-replay": 15, "social-publish": 15,
   "cs-digest": 30,
-  "reminders": 60, "abandoned": 60, "odoo-sync": 60,
+  "reminders": 60, "abandoned": 60, "odoo-sync": 60, "social-weekly": 60,
   "generate-slots": 1440, "fx-update": 1440, "balance-due": 1440, "ops-report": 1440,
 };
 

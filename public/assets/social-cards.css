@@ -1,0 +1,73 @@
+/* OcoaBay carousel cards — 1080×1350 CSS px (export at 2× = 2160×2700, same as the Oct 2026 posts). */
+@font-face { font-family: "OB Display"; src: url("/assets/fonts/bricolage-grotesque-latin.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+@font-face { font-family: "OB Text"; src: url("/assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+
+.sc-card {
+  --wine: #6A2A2B;
+  --cream: #FBEFE6;
+  --gold: #E8C46A;
+  --ink-on-gold: #4a1416;
+  width: 1080px;
+  height: 1350px;
+  background: var(--wine);
+  color: var(--cream);
+  font-family: "OB Text", system-ui, sans-serif;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 112px 89px 92px;
+  box-sizing: border-box;
+}
+.sc-card * { box-sizing: border-box; margin: 0; }
+.sc-photo { padding: 0; background-size: cover; background-position: center; }
+.sc-brand { font-weight: 700; font-size: 25px; letter-spacing: 5px; }
+.sc-main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 30px; }
+.sc-t-list .sc-title { margin-bottom: 6px; }
+.sc-eyebrow { color: var(--gold); font-weight: 600; font-size: 29px; letter-spacing: 3.5px; text-transform: uppercase; margin-bottom: -6px; }
+.sc-title {
+  font-family: "OB Display", "OB Text", sans-serif;
+  font-weight: 800;
+  font-size: 104px;
+  line-height: 1.04;
+  letter-spacing: -2.6px;
+  color: var(--cream);
+}
+.sc-accent { font-family: "OB Display", sans-serif; font-weight: 800; font-size: 70px; letter-spacing: -2px; color: var(--gold); margin-top: -6px; }
+.sc-body { font-size: 39px; line-height: 1.38; font-weight: 400; color: rgba(251, 239, 230, .9); max-width: 900px; }
+
+.sc-strip { display: flex; gap: 14px; }
+.sc-strip span {
+  width: 116px; height: 120px; border-radius: 18px;
+  background: rgba(255, 255, 255, .08); color: rgba(251, 239, 230, .38);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.sc-strip b { font-weight: 700; font-size: 42px; }
+.sc-strip i { font-style: normal; font-weight: 600; font-size: 17px; letter-spacing: .5px; }
+.sc-strip .today { background: transparent; border: 3px solid var(--gold); color: var(--cream); }
+.sc-strip .today i { color: var(--gold); }
+.sc-strip .wk { background: var(--gold); color: var(--ink-on-gold); }
+
+.sc-list { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.sc-list li { display: flex; gap: 28px; align-items: baseline; padding: 30px 0; border-bottom: 2px solid rgba(251, 239, 230, .14); }
+.sc-list li:last-child { border-bottom: 0; }
+.sc-list em { font-style: normal; color: var(--gold); font-weight: 700; font-size: 34px; min-width: 50px; }
+.sc-list strong { display: block; font-weight: 500; font-size: 44px; line-height: 1.2; }
+.sc-list small { display: block; font-size: 30px; line-height: 1.35; margin-top: 8px; color: rgba(251, 239, 230, .82); }
+
+.sc-box {
+  margin-top: 26px; background: var(--gold); color: var(--ink-on-gold); border-radius: 26px;
+  padding: 44px 48px; display: flex; align-items: center; justify-content: space-between;
+}
+.sc-box strong { display: block; font-family: "OB Display", sans-serif; font-weight: 800; font-size: 46px; letter-spacing: -1px; }
+.sc-box span { display: block; font-size: 37px; font-weight: 500; margin-top: 8px; }
+.sc-box b { font-size: 56px; font-weight: 500; }
+.sc-bio { font-size: 32px; font-weight: 600; margin-top: 18px; }
+
+.sc-foot { display: flex; justify-content: space-between; align-items: center; }
+.sc-dots { display: flex; gap: 12px; align-items: center; }
+.sc-dots span { width: 16px; height: 16px; border-radius: 8px; background: rgba(251, 239, 230, .35); }
+.sc-dots span.on { width: 52px; background: var(--gold); }
+.sc-next { font-size: 31px; font-weight: 600; }
+.sc-next b { color: var(--gold); font-weight: 600; margin-left: 6px; }
+.sc-tag { font-size: 29px; color: rgba(251, 239, 230, .82); }

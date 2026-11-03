@@ -36,3 +36,17 @@ crons = ["*/15 * * * *", "5,35 * * * *", "0 * * * *", "30 6 * * *"]
 [[routes]]
 pattern = "test.ocoabay.com"
 custom_domain = true
+# Production (cut over 2026-10-19 after the WordPress/WP Engine site went offline). Custom domains
+# require that no A/AAAA/CNAME record exists for the hostname — the old WP Engine records
+# (A 141.193.213.10/.11, CNAME www -> wp.wpenginepowered.com) were removed for this.
+[[routes]]
+pattern = "ocoabay.com"
+custom_domain = true
+[[routes]]
+pattern = "www.ocoabay.com"
+custom_domain = true
+
+# Probe Worker used by the site-monitor job (a Worker can't fetch its own custom domain -> 522).
+[[services]]
+binding = "MONITOR"
+service = "ocoabay-monitor"

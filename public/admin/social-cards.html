@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carousel preview</title>
+<link rel="stylesheet" href="/assets/social-cards.css">
+<style>
+  /* Preview: ?dow=0..6 (0 = Sunday) &photo=<url> &slide=1..4 (single slide at 1080×1350 for export) */
+  body { margin: 0; background: #1b1b1f; font-family: system-ui, sans-serif; color: #eee; }
+  .row { display: flex; gap: 24px; padding: 24px; flex-wrap: wrap; }
+  .row .sc-card { transform: scale(.42); transform-origin: top left; margin: 0 -626px -783px 0; }
+  body.single { background: #6A2A2B; }
+  body.single .row { padding: 0; }
+  body.single .row .sc-card { transform: none; margin: 0; }
+  pre { white-space: pre-wrap; max-width: 900px; padding: 0 24px 40px; font: 15px/1.5 system-ui; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<pre id="cap"></pre>
+<script src="/assets/social-cards.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  var dow = q.has("dow") ? +q.get("dow") : new Date(Date.now() - 4 * 3600e3).getUTCDay();
+  var slides = OcoaCards.slidesFor(dow, { photo: q.get("photo") || "", holiday: q.get("holiday") === "1" });
+  var only = +q.get("slide") || 0;
+  if (only) document.body.className = "single";
+  document.getElementById("row").innerHTML = slides.map(function (s, i) { return only && only !== i + 1 ? "" : OcoaCards.cardHtml(s, i + 1); }).join("");
+  if (!only) document.getElementById("cap").textContent = OcoaCards.captionFor(dow);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+/* Companion to elementor-fallback.js — slideshow layers built when Elementor's own handler can't load. */
+.ocoa-slideshow { inset: 0; position: absolute; z-index: 0; overflow: hidden; pointer-events: none; }
+.ocoa-slideshow .ocoa-slide { position: absolute; inset: 0; }
+.ocoa-slideshow .elementor-background-slideshow__slide__image { will-change: transform; }
+/* Keep the column/section content above the slideshow layer. */
+.ocoa-slideshow ~ * { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .ocoa-slideshow .ocoa-slide, .ocoa-slideshow .elementor-background-slideshow__slide__image { transition: none !important; }
+}

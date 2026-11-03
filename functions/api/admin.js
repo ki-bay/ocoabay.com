@@ -11,6 +11,40 @@ const STATUSES = ["pending_payment", "processing", "completed", "shipped", "canc
 
 const authed = authedAdmin;
 
+// Meta Graph error bodies are JSON ({ error: { message, code } }); surface just the message to staff.
+function metaError(body) {
+  try { const e = JSON.parse(body || "{}").error; if (e && e.message) return e.message + (e.code ? ` (code ${e.code})` : ""); } catch (_) {}
+  return String(body || "unknown error").slice(0, 200);
+}
+
+// Which Meta assets this app is connected to (Page, Instagram account, WhatsApp number), read live
+// from the Graph API with the app's own tokens. Shown in the admin Conversations tab so staff (and
+// Meta's App Review) can see exactly which accounts replies are sent from. Never returns tokens.
+async function metaAssets(env) {
+  const G = "https://graph.facebook.com/v21.0";
+  const out = { page: null, instagram: null, whatsapp: null, auth: "System user access token (server-to-server, no end-user login)" };
+  if (env.INSTAGRAM_TOKEN && env.PAGE_ID) {
+    try {
+      const r = await fetch(`${G}/${env.PAGE_ID}?fields=name,picture{url},instagram_business_account{id,username,name,profile_picture_url}&access_token=${env.INSTAGRAM_TOKEN}`);
+      const d = await r.json();
+      if (d.error) out.page = { error: d.error.message };
+      else {
+        out.page = { id: d.id, name: d.name, picture: d.picture && d.picture.data && d.picture.data.url };
+        const ig = d.instagram_business_account;
+        if (ig) out.instagram = { id: ig.id, username: ig.username, name: ig.name, picture: ig.profile_picture_url };
+      }
+    } catch (e) { out.page = { error: e.message }; }
+  }
+  if (env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID) {
+    try {
+      const r = await fetch(`${G}/${env.WHATSAPP_PHONE_ID}?fields=display_phone_number,verified_name,quality_rating`, { headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` } });
+      const d = await r.json();
+      out.whatsapp = d.error ? { error: d.error.message } : { number: d.display_phone_number, name: d.verified_name, quality: d.quality_rating };
+    } catch (e) { out.whatsapp = { error: e.message }; }
+  }
+  return out;
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   if (!authed(request, env)) return json({ error: "Unauthorized" }, 401);
@@ -35,7 +69,8 @@ export async function onRequestGet(context) {
     if (view === "conversations") {
       const conversations = await sql`select c.id, c.channel, c.status, c.language, c.created_at, c.updated_at,
         c.external_id, c.reference,
-        cu.name customer_name, cu.email customer_email, cu.phone customer_phone,
+        coalesce(cu.name, (select x.name from customers x where x.email = c.channel || ':' || c.external_id limit 1)) customer_name,
+        cu.email customer_email, cu.phone customer_phone,
         (select count(*) from messages m where m.conversation_id = c.id)::int msgs,
         (select content from messages m where m.conversation_id = c.id and m.role = 'user' order by m.at desc limit 1) last_user
         from conversations c left join customers cu on cu.id = c.customer_id
@@ -45,9 +80,12 @@ export async function onRequestGet(context) {
     if (view === "conversation") {
       const id = new URL(request.url).searchParams.get("id");
       const messages = await sql`select role, content, at from messages where conversation_id = ${id} order by at`;
-      const conv = await sql`select c.reference, c.external_id, cu.name customer_name, cu.email customer_email
+      const conv = await sql`select c.reference, c.external_id, c.channel, c.status, cu.name customer_name, cu.email customer_email,
+        (select x.name from customers x where x.email = c.channel || ':' || c.external_id limit 1) channel_name
         from conversations c left join customers cu on cu.id = c.customer_id where c.id = ${id}`;
-      return json({ messages, reference: conv[0] && conv[0].reference, external_id: conv[0] && conv[0].external_id });
+      const cv = conv[0] || {};
+      return json({ messages, reference: cv.reference, external_id: cv.external_id, channel: cv.channel, status: cv.status,
+        contact_name: cv.customer_name || cv.channel_name || null });
     }
     if (view === "export") {
       const type = new URL(request.url).searchParams.get("type");
@@ -98,6 +136,27 @@ export async function onRequestGet(context) {
         });
       }
       return json({ from, to: to || null, legal_week_hours: LEGAL, employees });
+    }
+    if (view === "social") {
+      // Daily Instagram/Facebook posts (see BLOG-SOCIAL-AUTOMATION.md §10) + the blog drafts they link to.
+      const url = new URL(request.url);
+      const from = url.searchParams.get("from") || new Date(Date.now() - 4 * 3600e3 - 864e5).toISOString().slice(0, 10);
+      const to = url.searchParams.get("to") || new Date(Date.now() - 4 * 3600e3 + 13 * 864e5).toISOString().slice(0, 10);
+      const posts = await sql`select s.id, s.post_date, s.scheduled_at, s.status, s.caption, s.fb_text, s.slides, s.post_id, s.error,
+        s.ig_permalink, s.fb_permalink, s.approved_at, b.status blog_status, t.title blog_title, t.slug blog_slug
+        from social_posts s left join blog_posts b on b.id = s.post_id left join blog_translations t on t.post_id = s.post_id and t.lang = 'es'
+        where s.kind = 'daily' and s.post_date between ${from} and ${to} order by s.post_date`;
+      const totals = await sql`select status, count(*)::int n, min(post_date) first, max(post_date) last from social_posts where kind = 'daily' group by status`;
+      const { previewToken } = await import("../_lib/blog.js");
+      for (const p of posts) if (p.blog_slug) p.blog_preview = `/blog/${p.blog_slug}/?preview=${await previewToken(env, p.blog_slug)}`;
+      return json({ from, to, posts, totals, facebook_ready: !!env.META_PUBLISH_TOKEN });
+    }
+    if (view === "meta_assets") {
+      // Latest "Connect with Facebook" grant (see admin/meta-connect.js); the table exists only after
+      // the first connection.
+      let login = null;
+      try { [login] = await sql`select at, fb_user_name, granted, declined, pages from meta_connections order by at desc limit 1`; } catch (_) {}
+      return json({ ...(await metaAssets(env)), login: login || null });
     }
     if (view === "system") {
       // Operational view for the System tab: last cron runs + which integrations are configured
@@ -303,8 +362,19 @@ export async function onRequestPost(context) {
       await sql`update conversations set status = 'handoff', updated_at = now() where id = ${conv.id}`; // a human is now handling it
       let delivered = false, deliveryError = null;
       try {
-        if (conv.channel === "whatsapp") { const { waSend } = await import("../_lib/channels.js"); await waSend(env, conv.external_id, text); delivered = true; }
-        else if (conv.channel === "instagram") { const { igSend } = await import("../_lib/channels.js"); await igSend(env, conv.external_id, text); delivered = true; }
+        // Only report "delivered" when Meta accepted the message — previously these set delivered=true
+        // unconditionally, so a rejected send (expired token, closed 24 h window…) looked successful.
+        if (conv.channel === "whatsapp") {
+          const { waSend } = await import("../_lib/channels.js");
+          const r = await waSend(env, conv.external_id, text);
+          if (r && r.status >= 200 && r.status < 300) delivered = true;
+          else deliveryError = "WhatsApp rejected the message: " + metaError(r && r.body) ;
+        } else if (conv.channel === "instagram") {
+          const { igSend } = await import("../_lib/channels.js");
+          const r = await igSend(env, conv.external_id, text);
+          if (r && r.ok) delivered = true;
+          else deliveryError = "Instagram rejected the message: " + (r ? metaError(await r.text().catch(() => "")) : "Instagram is not configured (token/Page ID missing or Page token unavailable).");
+        }
         else if (conv.channel === "email") { const { sendEmail } = await import("../_lib/email.js"); await sendEmail(env, { to: conv.external_id, subject: "OcoaBay", html: text.replace(/\n/g, "<br>") }); delivered = true; }
         else if (conv.channel === "web") {
           if (!conv.customer_email) { deliveryError = "This customer never registered an email, so the reply can't be delivered — it's saved in the thread only."; }
@@ -319,6 +389,32 @@ export async function onRequestPost(context) {
         } else { deliveryError = `Unknown channel "${conv.channel}" — reply saved to the thread only.`; }
       } catch (e) { deliveryError = "Delivery failed: " + e.message; }
       return json({ ok: true, delivered, delivery_error: deliveryError, to: conv.customer_email || conv.external_id || null });
+    }
+    if (body.action === "social_status") {
+      // approve / pending (undo) / skipped for one or more daily posts; "approved" also approves the linked blog draft.
+      const allowed = ["approved", "pending", "skipped"];
+      const ids = [].concat(body.ids || body.id || []).map(Number).filter(Boolean);
+      if (!allowed.includes(body.status) || !ids.length) return json({ error: "Bad request" }, 400);
+      const rows = await sql`update social_posts set status = ${body.status}, error = null,
+        approved_by = case when ${body.status} = 'approved' then 'admin' else approved_by end,
+        approved_at = case when ${body.status} = 'approved' then now() else approved_at end, updated_at = now()
+        where id = any(${ids}) and kind = 'daily' and status in ('pending', 'approved', 'skipped', 'failed') returning id, post_id`;
+      if (body.status === "approved") {
+        const blogIds = rows.map((r) => r.post_id).filter(Boolean);
+        if (blogIds.length) await sql`update blog_posts set status = 'approved', updated_at = now() where id = any(${blogIds}) and status = 'draft'`;
+      }
+      return json({ ok: true, updated: rows.length });
+    }
+    if (body.action === "social_caption") {
+      if (!body.id || typeof body.caption !== "string" || body.caption.length > 2200) return json({ error: "Caption missing or longer than 2,200 characters (Instagram limit)" }, 400);
+      await sql`update social_posts set caption = ${body.caption}, fb_text = ${typeof body.fb_text === "string" ? body.fb_text : body.caption}, updated_at = now()
+        where id = ${body.id} and kind = 'daily' and status in ('pending', 'approved', 'failed', 'skipped')`;
+      return json({ ok: true });
+    }
+    if (body.action === "social_digest") {
+      const { sendWeekDigest } = await import("../_lib/social-digest.js");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(body.from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(body.to || "")) return json({ error: "from/to required" }, 400);
+      return json({ ok: true, ...(await sendWeekDigest(env, sql, body.from, body.to)) });
     }
     if (body.action === "conv_status") {
       const allowed = ["open", "handoff", "closed"];

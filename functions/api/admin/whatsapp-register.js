@@ -44,6 +44,45 @@ export async function onRequestPost({ request, env }) {
     return json(result);
   }
 
+  // Subscribe this app to the WABA so inbound messages are delivered to our webhook
+  // (App Dashboard -> WhatsApp -> Configuration must already have the callback URL + verify token).
+  if (action === "subscribe_app") {
+    if (!waba_id) return json({ error: "waba_id required" }, 400);
+    const result = await graphPost(env, `/${waba_id}/subscribed_apps`, {});
+    const r = await fetch(`https://graph.facebook.com/v21.0/${waba_id}/subscribed_apps`, { headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` } });
+    return json({ ...result, now_subscribed: await r.json().catch(() => ({})) });
+  }
+
+  // App-level webhook subscriptions (what App Dashboard -> WhatsApp -> Configuration shows).
+  // action=app_subscriptions reads them; action=set_whatsapp_webhook (re)registers the
+  // whatsapp_business_account object with our callback URL + verify token + messages field.
+  if (action === "app_subscriptions" || action === "set_whatsapp_webhook") {
+    if (!env.META_APP_ID && !body.app_id) return json({ error: "app_id required" }, 400);
+    const appId = body.app_id || env.META_APP_ID;
+    if (!env.META_APP_SECRET) return json({ error: "META_APP_SECRET missing" }, 400);
+    const appToken = `${appId}|${env.META_APP_SECRET}`;
+    let setResult = null;
+    if (action === "set_whatsapp_webhook") {
+      if (!env.META_VERIFY_TOKEN) return json({ error: "META_VERIFY_TOKEN missing" }, 400);
+      const origin = env.PUBLIC_URL || "https://test.ocoabay.com";
+      const r = await fetch(`https://graph.facebook.com/v21.0/${appId}/subscriptions`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          object: "whatsapp_business_account",
+          callback_url: `${origin}/api/channels/whatsapp`,
+          verify_token: env.META_VERIFY_TOKEN,
+          fields: "messages",
+          access_token: appToken,
+        }),
+      });
+      setResult = { status: r.status, data: await r.json().catch(() => ({})) };
+    }
+    const r2 = await fetch(`https://graph.facebook.com/v21.0/${appId}/subscriptions?access_token=${appToken}`);
+    const subs = await r2.json().catch(() => ({}));
+    return json({ set: setResult, subscriptions: subs });
+  }
+
   const phoneId = phone_id || env.WHATSAPP_PHONE_ID;
   if (!phoneId) return json({ error: "no phone_id given and WHATSAPP_PHONE_ID not set" }, 400);
 

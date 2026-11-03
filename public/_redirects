@@ -1,2 +1,6 @@
 # Cloudflare Pages redirects — add real 301s here after launch from 404 logs.
 # (add-to-cart links are handled client-side by cart.js; no redirect needed.)
+
+# Old shop subdomain market.ocoabay.com is gone; /product (no product slug) -> the store listing.
+/product /store/ 301
+/product/ /store/ 301
