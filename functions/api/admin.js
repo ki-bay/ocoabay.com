@@ -411,6 +411,10 @@ export async function onRequestPost(context) {
         where id = ${body.id} and kind = 'daily' and status in ('pending', 'approved', 'failed', 'skipped')`;
       return json({ ok: true });
     }
+    if (body.action === "social_plan") {
+      const { sendFullPlan } = await import("../_lib/social-digest.js");
+      return json({ ok: true, ...(await sendFullPlan(env, sql, env.SOCIAL_APPROVER || "info@babulashots.pl")) });
+    }
     if (body.action === "social_digest") {
       const { sendWeekDigest } = await import("../_lib/social-digest.js");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(body.from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(body.to || "")) return json({ error: "from/to required" }, 400);
