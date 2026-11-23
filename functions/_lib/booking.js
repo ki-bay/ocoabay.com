@@ -75,6 +75,28 @@ export async function logEvent(sql, reservationId, from, to, actor, meta = {}) {
 }
 
 // Minimal Stripe REST helper (form-encoded) — shared with the store payment flow.
+// Why a PaymentIntent did not get paid, in plain words for staff. `pi` should be fetched with
+// expand[]=latest_charge so the bank/Radar outcome is available.
+export function payFailReason(pi) {
+  if (!pi || pi.error && !pi.error.payment_intent) return pi && pi.error ? `Stripe: ${pi.error.message}` : null;
+  const p = pi.error ? pi.error.payment_intent : pi;
+  const ch = p.latest_charge && typeof p.latest_charge === "object" ? p.latest_charge : null;
+  const err = p.last_payment_error;
+  const o = ch && ch.outcome;
+  if (p.livemode === false && ch) return "Stripe is in TEST mode on the live site — real cards are always rejected (test_mode_live_card). Switch Stripe to live keys.";
+  const bits = [];
+  if (o && o.type === "blocked") bits.push("Blocked by Stripe fraud protection (Radar)");
+  else if (o && o.type === "issuer_declined") bits.push("Declined by the customer's bank");
+  if (err && (err.decline_code || err.code)) bits.push(err.decline_code || err.code);
+  if (o && o.network_decline_code) bits.push(`network code ${o.network_decline_code}`);
+  if (o && o.seller_message) bits.push(o.seller_message);
+  else if (err && err.message) bits.push(err.message);
+  if (bits.length) return bits.join(" — ");
+  if (p.status === "requires_action" || (p.cancellation_reason && p.next_action)) return "Bank verification (3-D Secure) was started but not completed";
+  if (!ch) return "No card was submitted — the customer left the payment page (or the payment form didn't work for them)";
+  return `Not completed (Stripe status: ${p.status})`;
+}
+
 export async function stripeApi(env, path, params) {
   const opts = { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } };
   if (params) {

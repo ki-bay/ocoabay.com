@@ -4,6 +4,11 @@
   display:flex;align-items:center;justify-content:center;padding:0}
 #ocoa-chat-btn svg{display:block;width:30px;height:30px;fill:#fff}
 #ocoa-chat-btn:hover{background:#5a1316}
+#ocoa-wa-btn{position:fixed;right:24px;bottom:90px;z-index:99997;width:50px;height:50px;border-radius:50%;background:#25D366;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+#ocoa-wa-btn svg{width:28px;height:28px;fill:#fff}
+#ocoa-wa-btn:hover{background:#1ebe5b}
+#ocoa-wa-btn:focus-visible,#ocoa-chat-btn:focus-visible{outline:3px solid #E8C46A;outline-offset:2px}
 #ocoa-chat{position:fixed;right:20px;bottom:20px;z-index:99999;width:360px;max-width:calc(100vw - 32px);height:520px;max-height:calc(100vh - 40px);
   background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:none;flex-direction:column;overflow:hidden;font-family:'Barlow',-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
 #ocoa-chat.open{display:flex}

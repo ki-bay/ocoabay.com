@@ -45,11 +45,11 @@ export const previewToken = (env, slug) => hmacHex(env.ADMIN_TOKEN || "", "blog-
 const published = (p) => p.status === "published" && p.published_at && new Date(p.published_at) <= new Date();
 
 // Rewrites the language shell page around `content`.
-async function renderShell(context, lang, { title, description, canonical, image, ogType, alternates, schema, content, noindex }) {
+export async function renderShell(context, lang, { title, description, canonical, image, ogType, alternates, schema, content, noindex, css = "/assets/blog.css" }) {
   const shell = await context.env.ASSETS.fetch(new URL(L[lang].shell, context.request.url));
   const set = (attr, val) => ({ element(e) { e.setAttribute(attr, val); } });
   const headExtra =
-    '<link rel="stylesheet" href="/assets/blog.css">' +
+    `<link rel="stylesheet" href="${css}">` +
     Object.entries(alternates || {}).map(([l, href]) => `<link rel="alternate" hreflang="${l === "es" ? "es" : "en"}" href="${esc(SITE + href)}">`).join("") +
     (alternates && alternates.es ? `<link rel="alternate" hreflang="x-default" href="${esc(SITE + alternates.es)}">` : "") +
     (noindex ? '<meta name="robots" content="noindex, nofollow">' : "");
@@ -171,6 +171,8 @@ export async function blogSitemap(env) {
   rows.forEach((r) => { (byPost[r.id] = byPost[r.id] || { updated: r.updated_at, langs: {} }).langs[r.lang] = L[r.lang].base + r.slug + "/"; });
   const alt = (langs) => Object.entries(langs).map(([l, u]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${SITE}${u}"/>`).join("");
   const urls = [`<url><loc>${SITE}/blog/</loc>${alt({ es: "/blog/", en: "/en/blog/" })}</url>`, `<url><loc>${SITE}/en/blog/</loc>${alt({ es: "/blog/", en: "/en/blog/" })}</url>`];
+  [{ es: "/regalos-corporativos/", en: "/en/corporate-gifts/" }, { es: "/eventos-corporativos/", en: "/en/corporate-events/" }]
+    .forEach((pair) => Object.values(pair).forEach((u) => urls.push(`<url><loc>${SITE}${u}</loc>${alt(pair)}</url>`)));
   Object.values(byPost).forEach((p) => Object.values(p.langs).forEach((u) =>
     urls.push(`<url><loc>${SITE}${u}</loc><lastmod>${new Date(p.updated).toISOString()}</lastmod>${alt(p.langs)}</url>`)));
   return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls.join("")}</urlset>`,

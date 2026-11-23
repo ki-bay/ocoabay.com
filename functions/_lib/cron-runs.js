@@ -8,7 +8,7 @@
 export const SCHEDULES = {
   "*/15 * * * *": ["holds-sweeper", "attendance-replay", "social-publish"],
   "5,35 * * * *": ["cs-digest"],   // offset from the :00/:15/:30 ticks so it never coincides with other batches
-  "0 * * * *": ["reminders", "abandoned", "odoo-sync", "social-weekly"],
+  "0 * * * *": ["reminders", "abandoned", "odoo-sync", "social-weekly", "campaign-send"],   // campaign-send: ~7 subrequests (one Brevo call per batch)
   "30 6 * * *": ["generate-slots", "fx-update", "balance-due", "ops-report"],
 };
 
@@ -16,7 +16,7 @@ export const SCHEDULES = {
 export const JOB_INTERVAL_MIN = {
   "holds-sweeper": 15, "attendance-replay": 15, "social-publish": 15,
   "cs-digest": 30,
-  "reminders": 60, "abandoned": 60, "odoo-sync": 60, "social-weekly": 60,
+  "reminders": 60, "abandoned": 60, "odoo-sync": 60, "social-weekly": 60, "campaign-send": 60,
   "generate-slots": 1440, "fx-update": 1440, "balance-due": 1440, "ops-report": 1440,
 };
 

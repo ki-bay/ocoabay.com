@@ -2,6 +2,7 @@
 // Web chat entry point. Gated behind ANTHROPIC_API_KEY (graceful fallback if unset).
 import { neon } from "@neondatabase/serverless";
 import { runAgent } from "../_lib/agent.js";
+import { closesConversation, emailTranscript } from "../_lib/channels.js";
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
@@ -49,6 +50,7 @@ export async function onRequestPost(context) {
         await sql`update conversations set customer_id = ${cust[0].id} where id = ${convId}`;
       }
     }
+    const [lastBot] = await sql`select content from messages where conversation_id = ${convId} and role = 'assistant' order by at desc limit 1`;
     await sql`insert into messages (conversation_id, role, content) values (${convId}, 'user', ${msg})`;
     await sql`update conversations set updated_at = now() where id = ${convId}`;
 
@@ -69,6 +71,10 @@ export async function onRequestPost(context) {
 
     await sql`insert into messages (conversation_id, role, content) values (${convId}, 'assistant', ${reply})`;
     if (out.escalated) await sql`update conversations set status = 'handoff' where id = ${convId}`;
+    // Transcript to cs@ / CC info@ on handoff or when the customer closes the chat (see channels.js).
+    if (out.escalated || closesConversation(msg, lastBot && lastBot.content)) {
+      try { await emailTranscript(env, sql, convId, "web", null, out.escalated ? "handoff" : "closed"); } catch (_) {}
+    }
     try {
       await sql`insert into agent_runs (conversation_id, model, latency_ms, tools_called, escalated, input_tokens, output_tokens)
         values (${convId}, ${env.AGENT_MODEL || "claude-haiku-4-5-20251001"}, ${Date.now() - t0},

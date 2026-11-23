@@ -1,0 +1,106 @@
+/* Corporate gifts landing (/regalos-corporativos/, /en/corporate-gifts/) — functions/_lib/corporate-gifts.js.
+   Builds on the blog kit (tokens, eyebrow, lede, .ob-btn) and adds the gold of the KiBay can. */
+@import url("/assets/blog.css");
+
+.cg { --cg-gold: #E8C46A; --cg-plum: #6A2A2B; gap: 72px; }
+.cg h2 { margin: 0; font-weight: 300; font-size: clamp(30px, 3.6vw, 42px); line-height: 1.15; color: var(--ob-wine); text-wrap: balance; }
+.cg h3 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.25; color: var(--ob-ink); }
+.cg p { margin: 0; font-size: 17px; line-height: 1.6; }
+.cg img { display: block; max-width: 100%; height: auto; }
+.cg-section { width: 100%; max-width: 1180px; display: flex; flex-direction: column; gap: 28px; }
+
+/* hero */
+.cg-hero { width: 100%; max-width: 1180px; display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(28px, 5vw, 64px); align-items: center; }
+.cg-hero-text { display: flex; flex-direction: column; gap: 22px; }
+.cg-hero-text .ob-lede { margin: 0; }
+/* the photo keeps its own proportions: no crop, no forced ratio */
+.cg-hero-img { margin: 0; border-radius: 6px; overflow: hidden; box-shadow: 0 24px 48px -28px rgba(90, 18, 21, .55); }
+.cg-hero-img img { width: 100%; height: auto; }
+/* events page: no photo yet, the text takes the full width */
+.cg-hero-text-only { grid-template-columns: 1fr; }
+.cg-hero-text-only .cg-hero-text { max-width: 860px; }
+.cg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
+.cg-link { font-size: 17px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+
+/* why */
+.cg-why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.cg-why > div { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 2px solid var(--ob-wine); }
+.cg-why p, .cg-wine p, .cg-way p { color: var(--ob-muted); }
+.cg-proof { font-size: 19px !important; font-style: italic; color: var(--ob-wine); }
+
+/* wines */
+.cg-wines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.cg-wine { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid var(--ob-line); border-radius: 6px; padding: 18px 18px 22px; }
+.cg-wine img { aspect-ratio: 1; object-fit: contain; background: var(--ob-sand); border-radius: 4px; margin-bottom: 6px; }
+.cg-wine a, .cg-way a { margin-top: auto; padding-top: 6px; font-weight: 600; text-decoration: none; }
+.cg-wine a:hover, .cg-way a:hover { text-decoration: underline; }
+
+/* ways to give */
+.cg-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+.cg-way { display: flex; flex-direction: column; gap: 12px; background: var(--ob-sand); border-radius: 6px; padding: 24px; }
+
+/* how it works */
+.cg-split { display: grid; grid-template-columns: .8fr 1.2fr; gap: clamp(28px, 5vw, 64px); align-items: center; }
+.cg-split figure { margin: 0; border-radius: 6px; overflow: hidden; aspect-ratio: 4 / 5; }
+.cg-split figure img { width: 100%; height: 100%; object-fit: cover; }
+.cg-split > div { display: flex; flex-direction: column; gap: 24px; }
+.cg-steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.cg-steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; row-gap: 2px; }
+.cg-steps li::before { content: counter(s); grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--cg-gold); color: var(--ob-wine-deep); font-weight: 700; font-size: 18px; }
+.cg-steps strong { font-size: 19px; color: var(--ob-ink); }
+.cg-steps span { color: var(--ob-muted); font-size: 16px; line-height: 1.5; }
+.cg-note { font-size: 15px !important; color: var(--ob-muted); border-left: 3px solid var(--cg-gold); padding-left: 14px; }
+
+/* quote form */
+.cg-form-wrap { max-width: 860px; background: var(--cg-plum); color: #FBEFE6; border-radius: 8px; padding: clamp(26px, 5vw, 52px); scroll-margin-top: 120px; }
+.cg-form-wrap h2 { color: #FBEFE6; }
+.cg-form-wrap a { color: var(--cg-gold); }
+.cg-form-lede { opacity: .92; }
+.cg-form { display: flex; flex-direction: column; gap: 18px; }
+.cg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: end; }
+.cg-field { display: flex; flex-direction: column; gap: 6px; margin: 0; min-width: 0; }
+.cg-field > span, .cg-checks legend { font-size: 14px; font-weight: 500; letter-spacing: .5px; }
+.cg-form input:not([type="checkbox"]), .cg-form select, .cg-form textarea {
+  width: 100%; font: inherit; font-size: 16px; color: var(--ob-ink); background: #FBF7F3;
+  border: 1px solid transparent; border-radius: 4px; padding: 11px 12px;
+}
+.cg-form input:focus-visible, .cg-form select:focus-visible, .cg-form textarea:focus-visible { outline: 3px solid var(--cg-gold); outline-offset: 1px; }
+.cg-checks { border: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.cg-checks legend { padding: 0; margin-bottom: 8px; }
+.cg-checks label, .cg-check-one { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.35; }
+.cg-form input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--cg-gold); flex: none; }
+.cg-check-one { padding-bottom: 12px; }
+.cg-form .ob-btn { align-self: flex-start; border: 0; cursor: pointer; font: inherit; }
+.cg-form .ob-btn:disabled { opacity: .6; cursor: wait; }
+.cg-status { min-height: 1.5em; font-size: 16px !important; }
+.cg-status.ok { color: var(--cg-gold); font-weight: 600; }
+.cg-status.err { color: #ffd3d3; }
+.cg-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.cg-legal { font-size: 13px !important; opacity: .75; }
+
+@media (max-width: 900px) {
+  .cg-hero, .cg-split { grid-template-columns: 1fr; }
+  .cg-split figure { display: none; }
+  .cg-why, .cg-wines, .cg-ways { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .cg { gap: 56px; }
+  .cg-row, .cg-checks { grid-template-columns: 1fr; }
+}
+
+/* The Elementor theme styles bare label/input/button globally (uppercase dark labels, underline-only
+   inputs, its own button); these scoped rules win over it inside the quote form. */
+.cg .cg-form label, .cg .cg-form legend, .cg .cg-form .cg-field > span {
+  color: #FBEFE6; text-transform: none; letter-spacing: .2px; font-family: Barlow, system-ui, sans-serif;
+}
+.cg .cg-form .cg-field > span, .cg .cg-form legend { font-size: 14px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }
+.cg .cg-form .cg-checks label, .cg .cg-form .cg-check-one { font-size: 16px; font-weight: 400; }
+.cg .cg-form input:not([type="checkbox"]), .cg .cg-form select, .cg .cg-form textarea {
+  background: #FBF7F3; color: var(--ob-ink); border: 1px solid transparent; border-radius: 4px;
+  padding: 11px 12px; min-height: 46px; box-shadow: none; font-family: Barlow, system-ui, sans-serif;
+}
+.cg .cg-form button.ob-btn {
+  background: var(--cg-gold); color: var(--ob-wine-deep); border: 0; border-radius: 4px;
+  padding: 15px 28px; font-size: 17px; font-weight: 700; letter-spacing: .3px; text-transform: none;
+}
+.cg .cg-form button.ob-btn:hover { background: #f0d48a; color: var(--ob-wine-deep); }

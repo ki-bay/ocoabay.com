@@ -9,7 +9,26 @@ const money = (c, cur) => new Intl.NumberFormat("en-US", { style: "currency", cu
 // now. Set to https://test.ocoabay.com during testing; update to https://ocoabay.com at cutover.
 const siteUrl = (env) => (env && env.PUBLIC_URL) || "https://ocoabay.com";
 
-export async function sendEmail(env, { to, subject, html }) {
+// Staff notifications (bookings, orders, cancellations, chat transcripts, quotes): To cs@ (CS_EMAIL),
+// CC info@ocoabay.com plus any comma-separated STAFF_CC / extraCc addresses.
+export function staffRecipients(env, extraCc = "") {
+  const to = (env.CS_EMAIL || "cs@ocoabay.com").trim().toLowerCase();
+  const cc = ["info@ocoabay.com", ...(env.STAFF_CC || "").split(","), ...extraCc.split(",")]
+    .map((e) => e.trim().toLowerCase()).filter((e) => e && e !== to);
+  return { to, cc: [...new Set(cc)] };
+}
+
+// Contact lines shared by every email footer: calls on the 849 line, WhatsApp (messages only) on 809.
+export const CONTACT_HTML = (color) => `<a href="tel:+18498766563" style="color:${color}">+1 (849) 876-6563</a> (llamadas · calls) &middot;
+  <a href="https://wa.me/18098661007" style="color:${color}">+1 (809) 866-1007</a> (WhatsApp, solo mensajes · messages only)`;
+
+// cc/bcc: address or list. bccStaff: hidden copy to cs@ of an email sent to a customer.
+export async function sendEmail(env, { to, cc, bcc, bccStaff, subject, html, replyTo, headers }) {
+  const list = (v) => (v ? (Array.isArray(v) ? v : [v]) : []).map((e) => String(e).trim().toLowerCase()).filter(Boolean);
+  const toL = list(to), seen = new Set(toL);
+  const uniq = (l) => l.filter((e) => !seen.has(e) && seen.add(e));
+  const ccL = uniq(list(cc));
+  const bccL = uniq([...list(bcc), ...(bccStaff ? [env.CS_EMAIL || "cs@ocoabay.com"] : [])].map((e) => e.toLowerCase()));
   if (!env.BREVO_API_KEY) {
     console.log(`[email:skipped no BREVO_API_KEY] to=${to} subject="${subject}"`);
     return { skipped: true };
@@ -19,9 +38,13 @@ export async function sendEmail(env, { to, subject, html }) {
     headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
       sender: { name: FROM_NAME, email: env.EMAIL_FROM || FROM_EMAIL },
-      to: [{ email: to }],
+      to: toL.map((email) => ({ email })),
+      ...(ccL.length ? { cc: ccL.map((email) => ({ email })) } : {}),
+      ...(bccL.length ? { bcc: bccL.map((email) => ({ email })) } : {}),
       subject,
       htmlContent: html,
+      ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+      ...(headers ? { headers } : {}),
     }),
   });
   return r.ok ? { ok: true } : { error: await r.text() };
@@ -48,6 +71,7 @@ function layout(title, body) {
     </div>
     <div style="text-align:center;padding-top:22px">
       <p style="font-family:${FONT};font-size:12px;color:${BRAND.muted};margin:0">OcoaBay · Azua, Dominican Republic · <a href="https://ocoabay.com" style="color:${BRAND.muted}">ocoabay.com</a></p>
+      <p style="font-family:${FONT};font-size:12px;color:${BRAND.muted};margin:6px 0 0">${CONTACT_HTML(BRAND.muted)}</p>
     </div>
   </div>
 </div>`;
@@ -58,11 +82,11 @@ function layout(title, body) {
 // linkage; a human always has to follow up manually, so the staff alert here is not optional.
 export async function sendInquiryEmail(env, { name, email, experience, arrival, people }) {
   const body = `<p>We received your request for <strong>${experience || "an experience"}</strong>${arrival ? ` on ${arrival}` : ""}${people ? ` for ${people} guest(s)` : ""}. Our team will confirm by email shortly.</p>`;
-  return sendEmail(env, { to: email, subject: "Your OcoaBay reservation request", html: layout(`Thank you, ${name}!`, body) });
+  return sendEmail(env, { bccStaff: true, to: email, subject: "Your OcoaBay reservation request", html: layout(`Thank you, ${name}!`, body) });
 }
 
 export async function sendStaffInquiryAlert(env, { name, email, phone, experience, arrival, people, message }) {
-  const to = env.CS_EMAIL || "CS@ocoabay.com";
+  const { to, cc } = staffRecipients(env);
   const body = `<table style="width:100%;border-collapse:collapse">
       <tr><td>Experience</td><td align="right"><strong>${experience || "(not specified)"}</strong></td></tr>
       <tr><td>Requested date</td><td align="right">${arrival || "(not specified)"}</td></tr>
@@ -71,11 +95,12 @@ export async function sendStaffInquiryAlert(env, { name, email, phone, experienc
     </table>${message ? `<p style="margin-top:14px"><strong>Message:</strong> ${message}</p>` : ""}
     <p style="margin-top:16px;color:${BRAND.muted};font-size:13px">This came in via the simple reservation-request form, not the full booking engine — needs a human to follow up and arrange details.</p>
     <p style="margin-top:10px"><a href="${siteUrl(env)}/admin/" style="color:${BRAND.ocoa}">View in admin panel →</a></p>`;
-  return sendEmail(env, { to, subject: `New reservation request: ${name} — ${experience || "unspecified experience"}`, html: layout("New reservation request", body) });
+  return sendEmail(env, { to, cc, subject: `New reservation request: ${name} — ${experience || "unspecified experience"}`, html: layout("New reservation request", body) });
 }
 
-export async function sendStaffOrderAlert(env, { orderId, email, name, priced, paid = false }) {
-  const to = env.CS_EMAIL || "CS@ocoabay.com";
+export async function sendStaffOrderAlert(env, { orderId, email, name, priced, paid = false, sql = null, phone = null }) {
+  if (sql && paid) { try { const { transcriptsForCustomer } = await import("./channels.js"); await transcriptsForCustomer(env, sql, { email, phone }); } catch (_) {} }
+  const { to, cc } = staffRecipients(env);
   const rows = (priced.lines || []).map(
     (l) => `<tr><td>${l.name} × ${l.qty}</td><td align="right">${money(l.line_total_cents, priced.currency)}</td></tr>`
   ).join("");
@@ -85,7 +110,7 @@ export async function sendStaffOrderAlert(env, { orderId, email, name, priced, p
     </table>
     <p style="margin-top:14px">Customer: ${name} — ${email}</p>
     <p style="margin-top:10px"><a href="${siteUrl(env)}/admin/" style="color:${BRAND.ocoa}">View in admin panel →</a></p>`;
-  return sendEmail(env, { to, subject: `New order${paid ? " (paid)" : ""}: ${name} — ${money(priced.total_cents, priced.currency)}`, html: layout("New shop order", body) });
+  return sendEmail(env, { to, cc, subject: `New order${paid ? " (paid)" : ""}: ${name} — ${money(priced.total_cents, priced.currency)}`, html: layout("New shop order", body) });
 }
 
 export async function sendOrderEmail(env, { orderId, email, name, priced, paid = false, shipTo }) {
@@ -110,7 +135,7 @@ export async function sendOrderEmail(env, { orderId, email, name, priced, paid =
       <tr><td>Tax</td><td align="right">${money(priced.tax_cents, priced.currency)}</td></tr>
       <tr><td><strong>Total</strong></td><td align="right"><strong>${money(priced.total_cents, priced.currency)}</strong></td></tr>
     </table>${shipBlock}${notesBlock}${chatButton(env, { lang: "en", name, email, kind: "order", ref: String(orderId).slice(0, 8) })}`);
-  return sendEmail(env, { to: email, subject: `Your OcoaBay order ${String(orderId).slice(0, 8)}`, html });
+  return sendEmail(env, { bccStaff: true, to: email, subject: `Your OcoaBay order ${String(orderId).slice(0, 8)}`, html });
 }
 
 const FULFILLMENT_TEXT = {
@@ -124,12 +149,12 @@ export async function sendShippedEmail(env, { orderId, email, name, tracking, fu
   const line = FULFILLMENT_TEXT[fulfillmentMethod] || "Your order is on its way.";
   const trackingHtml = tracking ? `<p style="margin-top:10px"><strong>Tracking / reference:</strong> ${tracking}</p>` : "";
   const body = `<p>${line}</p>${trackingHtml}<p style="margin-top:14px;color:${BRAND.muted};font-size:13px">Order ${String(orderId).slice(0, 8)}</p>`;
-  return sendEmail(env, { to: email, subject: `Your OcoaBay order is ready — ${String(orderId).slice(0, 8)}`, html: layout(`Good news, ${name}!`, body) });
+  return sendEmail(env, { bccStaff: true, to: email, subject: `Your OcoaBay order is ready — ${String(orderId).slice(0, 8)}`, html: layout(`Good news, ${name}!`, body) });
 }
 
 export async function sendRefundEmail(env, { orderId, email, name, amountCents, currency }) {
   const body = `<p>We've refunded <strong>${money(amountCents, currency)}</strong> for order ${String(orderId).slice(0, 8)}. It should appear on your original payment method within 5-10 business days, depending on your bank.</p>`;
-  return sendEmail(env, { to: email, subject: `Refund confirmed — order ${String(orderId).slice(0, 8)}`, html: layout(`Hi ${name},`, body) });
+  return sendEmail(env, { bccStaff: true, to: email, subject: `Refund confirmed — order ${String(orderId).slice(0, 8)}`, html: layout(`Hi ${name},`, body) });
 }
 
 export async function sendWelcomeEmail(env, { email, name }) {
@@ -164,7 +189,8 @@ function directionsBlock(es) {
   return `<div style="background:#f6ecec;border-radius:10px;padding:16px 18px;margin:16px 0">
     <strong style="color:#74181B">${es ? "Cómo llegar" : "Getting here"}</strong>
     <p style="margin:8px 0 0">Bahía de Ocoa, Carretera Hatillo Palmar de Ocoa, Azua 71003, ${es ? "República Dominicana" : "Dominican Republic"}<br>
-    <a href="${MAP_URL}">${es ? "Abrir en Google Maps" : "Open in Google Maps"}</a> &middot; +1 (849) 876-6563</p>
+    <a href="${MAP_URL}">${es ? "Abrir en Google Maps" : "Open in Google Maps"}</a><br>
+    ${es ? "Llamadas" : "Calls"}: <a href="tel:+18498766563">+1 (849) 876-6563</a> &middot; WhatsApp${es ? " (solo mensajes)" : " (messages only)"}: <a href="https://wa.me/18098661007">+1 (809) 866-1007</a></p>
     <p style="margin:8px 0 0;font-size:13px;color:#777">${es ? "Llega 10 minutos antes. Abierto sábados, domingos y feriados nacionales." : "Please arrive 10 minutes early. Open Saturday, Sunday, and Dominican Republic national holidays."}</p></div>`;
 }
 
@@ -256,12 +282,12 @@ export async function sendBookingEmail(env, { sql, reservationId, arrange = fals
   }
   body += chatButton(env, { lang: r.language, name: r.name, email: r.email, kind: "reservation", ref: String(r.id).slice(0, 8) });
 
-  return sendEmail(env, { to: r.email, subject: t.subj, html: layout(t.hi, body) });
+  return sendEmail(env, { bccStaff: true, to: r.email, subject: t.subj, html: layout(t.hi, body) });
 }
 
 // Staff-side notification — fires the moment a booking is confirmed (paid or club-house) or
 // falls back to manual "arrange payment" (which needs a human to follow up and collect payment).
-// Internal email, always English, sent to CS@ocoabay.com (or CS_EMAIL if set).
+// Internal email, always English: To cs@, CC info@ocoabay.com (+ STAFF_CC), see staffRecipients().
 export async function sendStaffBookingAlert(env, { sql, reservationId, arrange = false }) {
   const rows = await sql`select r.id, r.name, r.email, r.phone, r.party_size, r.language,
     r.total_cents, r.deposit_cents, r.balance_cents, r.pay_currency, r.pay_mode, r.details,
@@ -278,7 +304,7 @@ export async function sendStaffBookingAlert(env, { sql, reservationId, arrange =
       : r.total_cents > 0 ? `Paid in full: ${money(r.total_cents)}` : `No payment required (pay on-site)`;
   const details = r.details && typeof r.details === "object" ? r.details : {};
   const notes = details.message ? `<p><strong>Guest note:</strong> ${details.message}</p>` : "";
-  const to = env.CS_EMAIL || "CS@ocoabay.com";
+  const { to, cc } = staffRecipients(env);
   const body = `<table style="width:100%;border-collapse:collapse">
       <tr><td>Experience</td><td align="right"><strong>${r.name_en}</strong></td></tr>
       <tr><td>Date &amp; time</td><td align="right">${when}</td></tr>
@@ -288,11 +314,46 @@ export async function sendStaffBookingAlert(env, { sql, reservationId, arrange =
       <tr><td>Payment</td><td align="right">${paidStatus}</td></tr>
     </table>${notes}
     <p style="margin-top:16px"><a href="${siteUrl(env)}/admin/" style="color:#74181B">View in admin panel →</a></p>`;
+  // The customer may have come from a chat: send that chat's transcript now, marked "Booked".
+  try { const { transcriptsForCustomer } = await import("./channels.js"); await transcriptsForCustomer(env, sql, { email: r.email, phone: r.phone }); } catch (_) {}
   return sendEmail(env, {
-    to,
+    to, cc,
     subject: `${arrange ? "⚠ Needs payment follow-up" : "New booking"}: ${r.name} — ${r.name_en} (${new Date(r.starts_at).toISOString().slice(0, 10)})`,
     html: layout("New reservation", body),
   });
+}
+
+// Staff alert when a guest started an online payment but it never went through (expired after 60 min
+// by the holds sweeper). Also goes to PAYMENT_ALERT_CC (default info@babulashots.pl). Returns false when skipped: the same guest has a newer booking attempt.
+export async function sendStaffPaymentFailedAlert(env, { sql, reservationId, reason }) {
+  const rows = await sql`select r.id, r.name, r.email, r.phone, r.party_size, r.total_cents, r.deposit_cents, r.pay_mode, r.pay_currency, r.created_at,
+    s.name_en, a.starts_at,
+    (select count(*)::int from reservations x where lower(x.email) = lower(r.email) and x.created_at > r.created_at) newer,
+    (select count(*)::int from reservations x where lower(x.email) = lower(r.email) and x.created_at > r.created_at - interval '7 days' and x.created_at <= r.created_at) attempts
+    from reservations r join services s on s.id = r.service_id join availability_slots a on a.id = r.slot_id
+    where r.id = ${reservationId}`;
+  if (!rows.length || rows[0].newer > 0) return false;
+  const r = rows[0];
+  const when = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short", timeZone: "America/Santo_Domingo" }).format(new Date(r.starts_at));
+  const tel = (r.phone || "").replace(/[^\d+]/g, "");
+  const body = `<p style="color:#b45309;font-weight:600">The guest tried to book and pay online, but the payment did not go through. The booking expired and the seats were released. Please contact them to help complete it.</p>
+    <table style="width:100%;border-collapse:collapse">
+      <tr><td>Experience</td><td align="right"><strong>${r.name_en}</strong></td></tr>
+      <tr><td>Date &amp; time</td><td align="right">${when}</td></tr>
+      <tr><td>Guests</td><td align="right">${r.party_size}</td></tr>
+      <tr><td>Guest</td><td align="right">${r.name} — ${r.email}${r.phone ? ` — <a href="tel:${tel}" style="color:${BRAND.ocoa}">${r.phone}</a>` : ""}</td></tr>
+      <tr><td>Tried to pay</td><td align="right">${money(r.pay_mode === "deposit" ? r.deposit_cents : r.total_cents)}${r.pay_mode === "deposit" ? " (25% deposit)" : ""}${r.pay_currency === "DOP" ? " in DOP" : ""} · total ${money(r.total_cents)}</td></tr>
+      <tr><td>Attempts (7 days)</td><td align="right">${r.attempts}</td></tr>
+      ${reason ? `<tr><td>Why it failed</td><td align="right">${String(reason).replace(/</g, "&lt;")}</td></tr>` : ""}
+    </table>
+    <p style="margin-top:16px"><a href="${siteUrl(env)}/admin/" style="color:${BRAND.ocoa}">View in admin panel →</a></p>`;
+  const res = await sendEmail(env, {
+    ...staffRecipients(env, env.PAYMENT_ALERT_CC || "info@babulashots.pl"),
+    replyTo: r.email,
+    subject: `⚠ Payment not completed: ${r.name} — ${r.name_en} (${new Date(r.starts_at).toISOString().slice(0, 10)})`,
+    html: layout("Payment not completed", body),
+  });
+  return !!(res && (res.ok || res.skipped));
 }
 
 // Customer-facing cancellation confirmation — reflects whether the automatic same-day-before-9am
@@ -302,15 +363,15 @@ export async function sendCancellationEmail(env, { reservationId, email, name, l
   const body = refunded
     ? `<p>${es ? "Tu reserva ha sido cancelada y hemos procesado un reembolso automático de" : "Your reservation has been cancelled and we've processed an automatic refund of"} <strong>${money(amountCents, currency)}</strong>. ${es ? "Debería aparecer en tu método de pago original en 5-10 días hábiles." : "It should appear on your original payment method within 5-10 business days."}</p>`
     : `<p>${es ? "Tu reserva ha sido cancelada." : "Your reservation has been cancelled."} ${es ? "Como se solicitó después de las 9:00am (hora de RD) del día de la excursión, no aplica reembolso según nuestra política." : "As this was after the 9:00am (DR time) cutoff on the day of the excursion, no refund applies per our policy."}</p>`;
-  return sendEmail(env, { to: email, subject: es ? `Reserva cancelada — ${String(reservationId).slice(0, 8)}` : `Reservation cancelled — ${String(reservationId).slice(0, 8)}`, html: layout(es ? `Hola, ${name}` : `Hi ${name}`, body) });
+  return sendEmail(env, { bccStaff: true, to: email, subject: es ? `Reserva cancelada — ${String(reservationId).slice(0, 8)}` : `Reservation cancelled — ${String(reservationId).slice(0, 8)}`, html: layout(es ? `Hola, ${name}` : `Hi ${name}`, body) });
 }
 
 export async function sendStaffCancellationAlert(env, { reservationId, name, email, refunded, amountCents, currency }) {
-  const to = env.CS_EMAIL || "CS@ocoabay.com";
+  const { to, cc } = staffRecipients(env);
   const body = `<p>${name} (${email}) cancelled reservation ${String(reservationId).slice(0, 8)}.</p>
     <p>${refunded ? `Automatic refund issued: <strong>${money(amountCents, currency)}</strong> (before the 9am same-day cutoff).` : "No refund — cancelled after the 9am same-day cutoff."}</p>
     <p style="margin-top:10px"><a href="${siteUrl(env)}/admin/" style="color:${BRAND.ocoa}">View in admin panel →</a></p>`;
-  return sendEmail(env, { to, subject: `Cancellation${refunded ? " + refund" : ""}: ${name}`, html: layout("Reservation cancelled", body) });
+  return sendEmail(env, { to, cc, subject: `Cancellation${refunded ? " + refund" : ""}: ${name}`, html: layout("Reservation cancelled", body) });
 }
 
 // Sent when the remaining balance is paid in full.
@@ -327,7 +388,7 @@ export async function sendBalancePaidEmail(env, { sql, reservationId }) {
       <tr><td>${es ? "Fecha y hora" : "Date & time"}</td><td align="right">${when}</td></tr>
       <tr><td>${es ? "Huéspedes" : "Guests"}</td><td align="right">${r.party_size}</td></tr>
     </table>${directionsBlock(es)}`;
-  return sendEmail(env, { to: r.email, subject: es ? "Pago completado — OcoaBay" : "Payment complete — OcoaBay", html: layout(es ? `¡Gracias, ${r.name}!` : `Thank you, ${r.name}!`, body) });
+  return sendEmail(env, { bccStaff: true, to: r.email, subject: es ? "Pago completado — OcoaBay" : "Payment complete — OcoaBay", html: layout(es ? `¡Gracias, ${r.name}!` : `Thank you, ${r.name}!`, body) });
 }
 
 async function loadResv(sql, id) {

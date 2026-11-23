@@ -84,7 +84,8 @@
       return "<li><em>0" + (k + 1) + "</em><div><strong>" + esc(it[0]) + "</strong>" + (it[1] ? "<small>" + esc(it[1]) + "</small>" : "") + "</div></li>";
     }).join("") + "</ol>";
     if (s.body) h += '<p class="sc-body">' + esc(s.body) + "</p>";
-    if (s.type === "cta") h += '<div class="sc-box"><div><strong>Reserva aquí</strong><span>ocoabay.com/reservacion</span></div><b>→</b></div><div class="sc-bio">Link en la bio</div>';
+    // s.box = [label, url] overrides the reservation link (e.g. corporate-gift campaign cards).
+    if (s.type === "cta") { var box = s.box || ["Reserva aquí", "ocoabay.com/reservacion"]; h += '<div class="sc-box"><div><strong>' + esc(box[0]) + "</strong><span>" + esc(box[1]) + '</span></div><b>→</b></div><div class="sc-bio">Link en la bio</div>'; }
     h += "</div>" + '<div class="sc-foot">' + dots(i) + (s.type === "cta" ? '<span class="sc-tag">La comunidad de la vid</span>' : '<span class="sc-next">' + esc(s.next || "") + " <b>→</b></span>") + "</div></div>";
     return h;
   }

@@ -51,6 +51,47 @@ export async function onRequestGet(context) {
   try {
     const sql = neon(env.DATABASE_URL);
     const view = new URL(request.url).searchParams.get("view");
+    // Online booking payments that never went through, with Stripe's reason (read-only; last 30 days, max 40).
+    if (view === "payment_failures") {
+      const { payFailReason } = await import("../_lib/booking.js");
+      const url = new URL(request.url);
+      const rows = await sql`select p.status, r.created_at, r.name, r.email, r.phone, r.state, r.pay_mode, r.pay_currency, s.name_en service, p.stripe_payment_intent pi
+        from payments p join reservations r on r.id = p.reservation_id left join services s on s.id = r.service_id
+        where p.stripe_payment_intent is not null and (p.status <> 'paid' or ${url.searchParams.get("all") === "1"}) and p.kind in ('full', 'deposit')
+          and r.created_at > now() - interval '30 days' order by r.created_at desc limit 40`;
+      const out = [];
+      for (const x of rows) {
+        const pi = await stripeApi(env, `payment_intents/${x.pi}?expand[]=latest_charge`);
+        const ch = pi.latest_charge && typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+        out.push({ livemode: pi.livemode, db_status: x.status, created_at: x.created_at, name: x.name, email: x.email, service: x.service, state: x.state, pay_mode: x.pay_mode, currency: x.pay_currency,
+          stripe_status: pi.status || null, amount: pi.amount != null ? pi.amount / 100 : null, stripe_currency: pi.currency || null,
+          card: ch && ch.payment_method_details && ch.payment_method_details.card ? `${ch.payment_method_details.card.brand} ${ch.payment_method_details.card.funding} · ${ch.payment_method_details.card.country}` : null,
+          three_d_secure: ch && ch.payment_method_details && ch.payment_method_details.card && ch.payment_method_details.card.three_d_secure ? ch.payment_method_details.card.three_d_secure.result : null,
+          risk: ch && ch.outcome ? `${ch.outcome.risk_level || ""} ${ch.outcome.risk_score ?? ""}`.trim() : null,
+          reason: payFailReason(pi) });
+      }
+      const pk = env.STRIPE_PUBLISHABLE_KEY || "";
+      return json({ ok: true, stripe_mode: { secret: (env.STRIPE_SECRET_KEY || "").startsWith("sk_live") || (env.STRIPE_SECRET_KEY || "").startsWith("rk_live") ? "live" : "test", publishable: pk.startsWith("pk_live") ? "live" : "test" }, failures: out });
+    }
+    // Brevo plan and remaining credits (sizes the campaign batches) — never returns the key.
+    if (view === "brevo") {
+      const r = await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": env.BREVO_API_KEY || "", Accept: "application/json" } });
+      const d = await r.json().catch(() => ({}));
+      const sent = await sql`select count(*)::int n from campaign_sends where sent_at > now() - interval '24 hours'`.catch(() => [{ n: null }]);
+      // ?check=<email>: the latest email Brevo sent to that address, to verify template params rendered.
+      const check = new URL(request.url).searchParams.get("check");
+      if (check) {
+        const h = { "api-key": env.BREVO_API_KEY || "", Accept: "application/json" };
+        const list = await (await fetch(`https://api.brevo.com/v3/smtp/emails?email=${encodeURIComponent(check)}&limit=1&sort=desc`, { headers: h })).json().catch(() => ({}));
+        const m = (list.transactionalEmails || [])[0];
+        if (!m) return json({ ok: false, error: "no email found", raw: list.message || null });
+        const d = await (await fetch(`https://api.brevo.com/v3/smtp/emails/${m.uuid}`, { headers: h })).json().catch(() => ({}));
+        const body = d.body || "";
+        return json({ ok: true, subject: d.subject, date: d.date, events: (d.events || []).map((e) => e.name),
+          unrendered: /\{\{/.test(body), greeting: (body.match(/Estimado equipo de [^<]{0,60}|>Hola,</) || [null])[0], unsub: (body.match(/api\/unsubscribe\?e=[^"&]+/) || [null])[0] });
+      }
+      return json({ ok: r.ok, plan: d.plan || null, relay: d.relay ? { enabled: d.relay.enabled } : null, error: r.ok ? null : d.message, campaign_sent_24h: sent[0].n });
+    }
     if (view === "reservations") {
       const reservations = await sql`select id, created_at, experience, name, email, phone,
         arrival_date, people, message, status from reservations where service_id is null order by created_at desc limit 300`;
@@ -59,6 +100,7 @@ export async function onRequestGet(context) {
     if (view === "bookings") {
       const bookings = await sql`select r.id, r.created_at, r.state, r.email, r.name, r.phone,
         r.party_size, r.total_cents, r.deposit_cents, r.balance_cents, r.pay_mode, r.pay_currency,
+        exists (select 1 from payments p where p.reservation_id = r.id and p.kind in ('full', 'deposit') and p.status = 'paid') paid,
         s.name_en service, s.slug, a.starts_at, a.label
         from reservations r
         left join services s on s.id = r.service_id
@@ -410,6 +452,13 @@ export async function onRequestPost(context) {
       await sql`update social_posts set caption = ${body.caption}, fb_text = ${typeof body.fb_text === "string" ? body.fb_text : body.caption}, updated_at = now()
         where id = ${body.id} and kind = 'daily' and status in ('pending', 'approved', 'failed', 'skipped')`;
       return json({ ok: true });
+    }
+    // A prepared report (HTML) to the approver only — never an arbitrary address.
+    if (body.action === "email_report") {
+      if (!body.subject || !body.html) return json({ error: "subject and html required" }, 400);
+      const { sendEmail } = await import("../_lib/email.js");
+      const to = env.SOCIAL_APPROVER || "info@babulashots.pl";
+      return json({ ok: true, to, result: await sendEmail(env, { to, subject: String(body.subject).slice(0, 200), html: String(body.html), replyTo: "info@ocoabay.com" }) });
     }
     if (body.action === "social_plan") {
       const { sendFullPlan } = await import("../_lib/social-digest.js");

@@ -18,7 +18,8 @@ export async function onRequest(context) {
       where r.balance_cents > 0 and r.state in ('confirmed','pending_payment')
         and r.arrival_date = (now() at time zone 'America/Santo_Domingo')::date
       order by a.starts_at`;
-    const to = env.CS_EMAIL || "CS@ocoabay.com";
+    const { sendEmail, staffRecipients } = await import("../../_lib/email.js");
+    const { to, cc } = staffRecipients(env);
     if (!rows.length) return json({ ok: true, count: 0 });
 
     const fmt = (d) => new Intl.DateTimeFormat("en-US", { timeStyle: "short", timeZone: "America/Santo_Domingo" }).format(new Date(d));
@@ -27,8 +28,7 @@ export async function onRequest(context) {
        <td align="center">${r.party_size}</td><td align="right">${money(r.balance_cents)}${r.pay_currency === "DOP" ? " (DOP)" : ""}</td></tr>`).join("");
     const total = rows.reduce((a, r) => a + (r.balance_cents || 0), 0);
 
-    const { sendEmail } = await import("../../_lib/email.js");
-    await sendEmail(env, { to, subject: `OcoaBay — today's bookings with balance due (${rows.length})`,
+    await sendEmail(env, { to, cc, subject: `OcoaBay — today's bookings with balance due (${rows.length})`,
       html: `<div style="font-family:Georgia,serif;max-width:660px;color:#2b1a12">
         <h3 style="color:#74181B">Balance due today / Saldo pendiente hoy</h3>
         <p>${rows.length} booking(s) arriving today have not completed the 100% payment. Please collect on arrival.</p>

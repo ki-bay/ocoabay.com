@@ -7,6 +7,25 @@ import { runAgent } from "./agent.js";
 // customer mid-conversation saying "no" to something else never falsely triggers a report.
 const CLOSING_NEGATIVE_RE = /^(no|no gracias|no,\s*gracias|nada mas|nada más|eso es todo|eso seria todo|eso sería todo|no necesito nada mas|no necesito nada más|estoy bien|no por ahora|nope|no thanks|that'?s all|all good|thanks|gracias)$/i;
 const CLOSING_QUESTION_RE = /algo\s*m[aá]s|something else/i;
+// A short standalone thanks/goodbye ("gracias", "ok perfecto 🙏", "bye") after the bot has answered
+// also ends the conversation. Trailing emoji/punctuation are ignored; anything longer is a new question.
+const GOODBYE_RE = /^(ok(ay)?|okey|dale)?[ ,.]*((muchas|mil) )?(gracias|thanks?( you)?|thank u|ty|perfecto|listo|genial|excelente|de acuerdo|vale|bye|adi[oó]s|chao|chau|nos vemos|hasta luego|buenas noches|bendiciones|great|perfect)([ ,.]+(gracias|thanks|bye|adi[oó]s|chao|bendiciones|nos vemos|igualmente))*$/i;
+const isGoodbye = (text) => {
+  const t = (text || "").trim().replace(/[\p{Extended_Pictographic}\uFE0F\s.!¡,]+$/u, "");
+  return t.length > 0 && t.length <= 60 && GOODBYE_RE.test(t);
+};
+
+// When is a conversation "finished"? The first of:
+//   1. the customer closes it: "no"/"gracias" to the bot's "¿algo más?", or a short thanks/goodbye;
+//   2. a booking matching the customer is confirmed (transcriptsForCustomer, from the booking alert);
+//   3. the bot hands over to a human (escalate_to_human);
+//   4. 2 hours without new messages (cs-digest cron).
+// Each sends one transcript To cs@ / CC info@. If the customer writes again afterwards, the next
+// transcript is a follow-up with only the new messages.
+export function closesConversation(userText, lastBotMessage) {
+  if (!lastBotMessage) return false;
+  return (CLOSING_QUESTION_RE.test(lastBotMessage) && CLOSING_NEGATIVE_RE.test((userText || "").trim())) || isGoodbye(userText);
+}
 
 export function detectLang(text, fallback) {
   if (fallback) return fallback;
@@ -17,8 +36,8 @@ export function detectLang(text, fallback) {
 
 function offline(lang) {
   return lang === "es"
-    ? "¡Hola! En este momento el asistente no está disponible. Reserva en https://ocoabay.com/book/ o llama al +1 (809) 866-1007."
-    : "Hi! Our assistant is offline right now. Book at https://ocoabay.com/book/ or call +1 (809) 866-1007.";
+    ? "¡Hola! En este momento el asistente no está disponible. Reserva en https://ocoabay.com/book/, llámanos al +1 (849) 876-6563 o escríbenos por WhatsApp al +1 (809) 866-1007."
+    : "Hi! Our assistant is offline right now. Book at https://ocoabay.com/book/, call us at +1 (849) 876-6563 or WhatsApp us at +1 (809) 866-1007.";
 }
 
 // Meta (WhatsApp/Instagram) webhook signature check: X-Hub-Signature-256: sha256=<hmac>.
@@ -58,14 +77,7 @@ export async function handleInbound(env, sql, { channel, externalId, text, name 
     convId = c[0].id;
     if (name) { try { await sql`insert into customers (email, name) values (${channel + ":" + externalId}, ${name}) on conflict (email) do nothing`; } catch (_) {} }
   }
-  // The AI's system prompt always closes a finished flow by asking "¿Necesitas ayuda con algo
-  // más?" / "Would you need help with something else?" — a short negative reply to exactly that
-  // question is the signal a conversation is done, so staff get the transcript automatically
-  // instead of relying on someone remembering to check. transcript_sent_at guards against sending
-  // twice if the customer says "no" more than once.
-  if (!transcriptSentAt && lastBotMessage && CLOSING_QUESTION_RE.test(lastBotMessage) && CLOSING_NEGATIVE_RE.test((text || "").trim())) {
-    try { await emailTranscript(env, sql, convId, channel, externalId, "closed"); } catch (e) { console.log("emailTranscript (closed) failed:", e.message); }
-  }
+  const closing = closesConversation(text, lastBotMessage);
   await sql`insert into messages (conversation_id, role, content) values (${convId}, 'user', ${text})`;
   await sql`update conversations set updated_at = now() where id = ${convId}`;
 
@@ -92,38 +104,74 @@ export async function handleInbound(env, sql, { channel, externalId, text, name 
   if (escalated) {
     await sql`update conversations set status = 'handoff' where id = ${convId}`;
     try { await emailTranscript(env, sql, convId, channel, externalId, "handoff"); } catch (_) {}
+  } else if (closing) {
+    try { await emailTranscript(env, sql, convId, channel, externalId, "closed"); } catch (e) { console.log("emailTranscript (closed) failed:", e.message); }
   }
   return { convId, reply, escalated, lang };
 }
 
-// Emails the full conversation transcript to customer service (bilingual). Used on human-handoff
-// and by the idle-conversation digest cron. Dedupes via conversations.transcript_sent_at.
+// Emails the conversation transcript To cs@ / CC info@ (bilingual). The first email has the whole
+// conversation; later ones (customer wrote again) only the messages since the previous transcript.
+// Skipped when the customer has written nothing new since then. reason: closed | booked | handoff | digest.
+const OUTCOME = {
+  closed: ["✅", "Finished", "Conversación finalizada"],
+  booked: ["✅", "Booked", "Reservó"],
+  handoff: ["⚠️", "Needs a human", "Requiere atención humana"],
+  digest: ["💬", "No reply for 2 h", "Sin respuesta en 2 h"],
+};
+const CHANNEL = { whatsapp: "WhatsApp", instagram: "Instagram", web: "Web chat", email: "Email", messenger: "Messenger" };
+
 export async function emailTranscript(env, sql, convId, channel, externalId, reason) {
-  const to = env.CS_EMAIL || "cs@ocoabay.com";
-  const conv = await sql`select language, status from conversations where id = ${convId}`;
+  const conv = await sql`select c.language, c.status, c.transcript_sent_at, cu.name, cu.email, cu.phone,
+      (select name from customers x where x.email = c.channel || ':' || c.external_id) channel_name
+    from conversations c left join customers cu on cu.id = c.customer_id where c.id = ${convId}`;
   if (!conv.length) return;
-  const lang = conv[0].language || "en";
-  const msgs = await sql`select role, content, at from messages where conversation_id = ${convId} order by at`;
-  if (!msgs.length) return;
+  const c = conv[0], since = c.transcript_sent_at;
+  const msgs = since
+    ? await sql`select role, content, at from messages where conversation_id = ${convId} and at > ${since} order by at`
+    : await sql`select role, content, at from messages where conversation_id = ${convId} order by at`;
+  if (!msgs.some((m) => m.role === "user")) return;
   const fmt = (d) => new Intl.DateTimeFormat("es-DO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Santo_Domingo" }).format(new Date(d));
+  const esc = (t) => String(t || "").replace(/</g, "&lt;");
   const rows = msgs.map((m) =>
-    `<p style="margin:6px 0"><small style="color:#999">${fmt(m.at)}</small> <strong>${m.role === "user" ? "Customer / Cliente" : (m.role === "assistant" ? "Assistant / Asistente" : m.role)}:</strong> ${(m.content || "").replace(/</g, "&lt;")}</p>`).join("");
-  const { sendEmail } = await import("./email.js");
-  const banner = reason === "handoff"
-    ? "⚠️ Needs a human / Requiere atención humana"
-    : reason === "closed"
-    ? "✅ Conversation finished / Conversación finalizada"
-    : "Conversation transcript / Transcripción de conversación";
-  const reasonTag = reason === "handoff" ? "(handoff)" : reason === "closed" ? "(finished)" : "";
+    `<p style="margin:6px 0"><small style="color:#999">${fmt(m.at)}</small> <strong>${m.role === "user" ? "Customer / Cliente" : (m.role === "assistant" ? "Assistant / Asistente" : m.role)}:</strong> ${esc(m.content)}</p>`).join("");
+  const [icon, en, es] = OUTCOME[reason] || ["💬", "Transcript", "Transcripción"];
+  const ch = CHANNEL[channel] || channel;
+  const name = c.name || c.channel_name;
+  const waNumber = channel === "whatsapp" && externalId ? String(externalId).replace(/\D/g, "") : "";
+  const contact = [
+    name && `<strong>${esc(name)}</strong>`,
+    waNumber && `<a href="https://wa.me/${waNumber}">+${waNumber}</a> (WhatsApp)`,
+    c.phone && !waNumber && esc(c.phone),
+    c.email && !c.email.includes(":") && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`,
+    channel === "instagram" && "Instagram DM",
+  ].filter(Boolean).join(" · ") || "web visitor";
+  const followUp = since ? " (follow-up)" : "";
+  const { sendEmail, staffRecipients } = await import("./email.js");
   await sendEmail(env, {
-    to,
-    subject: `OcoaBay CS — ${channel} ${reasonTag} ${externalId || "web"}`,
+    ...staffRecipients(env),
+    ...(c.email && !c.email.includes(":") ? { replyTo: c.email } : {}),
+    subject: `${icon} ${en}${followUp} · ${ch} · ${name || (waNumber ? "+" + waNumber : externalId || "web visitor")}`,
     html: `<div style="font-family:Georgia,serif;max-width:640px;color:#2b1a12">
-      <h3 style="color:#6b3f2a">${banner}</h3>
-      <p style="color:#777">Channel / Canal: <strong>${channel}</strong> · Contact / Contacto: ${externalId || "web visitor"} · Language / Idioma: ${lang} · Status: ${conv[0].status}</p>
+      <h3 style="color:#6b3f2a;margin-bottom:4px">${icon} ${en} / ${es}${since ? " — follow-up / seguimiento" : ""}</h3>
+      <p style="color:#555;margin-top:0">${ch} · ${contact} · Language / Idioma: ${c.language || "en"}</p>
+      ${since ? `<p style="color:#777;font-size:13px">Only the messages since the previous email (${fmt(since)}). / Solo los mensajes desde el correo anterior.</p>` : ""}
       <hr style="border:0;border-top:1px solid #eee">${rows}</div>`,
   });
   await sql`update conversations set transcript_sent_at = now() where id = ${convId}`;
+}
+
+// A booking was just confirmed: send the transcript ("Booked") of that customer's recent chats that
+// have something unsent, matched by email or by WhatsApp number (last 10 digits).
+export async function transcriptsForCustomer(env, sql, { email, phone }) {
+  const digits = String(phone || "").replace(/\D/g, "").slice(-10);
+  const convs = await sql`select c.id, c.channel, c.external_id from conversations c left join customers cu on cu.id = c.customer_id
+    where c.updated_at > now() - interval '2 days'
+      and ((${email || ""} <> '' and lower(cu.email) = lower(${email || ""}))
+        or (${digits} <> '' and length(${digits}) = 10 and c.channel = 'whatsapp' and right(regexp_replace(c.external_id, '[^0-9]', '', 'g'), 10) = ${digits}))
+      and exists (select 1 from messages m where m.conversation_id = c.id and m.role = 'user' and m.at > coalesce(c.transcript_sent_at, 'epoch'))
+    limit 3`;
+  for (const c of convs) { try { await emailTranscript(env, sql, c.id, c.channel, c.external_id, "booked"); } catch (_) {} }
 }
 
 // Outbound senders (no-op until creds set).

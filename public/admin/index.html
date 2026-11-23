@@ -676,7 +676,8 @@ function loadBookings(){
       var when=b.starts_at?new Date(b.starts_at).toLocaleString('en-US',{timeZone:'America/Santo_Domingo',dateStyle:'medium',timeStyle:'short'}):'-';
       var pay;
       if(!b.pay_mode){ pay='<small style="color:var(--muted)">on-site</small>'; }
-      else if(b.balance_cents>0){ pay=(b.pay_mode==='deposit'?'Deposit ':'')+money(b.deposit_cents,'USD')+'<br><small style="color:#a01a1f">bal '+money(b.balance_cents,'USD')+(b.pay_currency==='DOP'?' (DOP)':'')+'</small>'; }
+      else if(!b.paid){ pay='<small style="color:#a01a1f">Not paid'+(b.state==='pending_payment'?' — to pay ':' — was ')+money(b.deposit_cents||b.total_cents,'USD')+(b.pay_mode==='deposit'?' deposit':'')+'</small>'; }
+      else if(b.balance_cents>0){ pay='<span class="ok-msg">Deposit paid '+money(b.deposit_cents,'USD')+'</span><br><small style="color:#a01a1f">bal '+money(b.balance_cents,'USD')+(b.pay_currency==='DOP'?' (DOP)':'')+'</small>'; }
       else { pay='<span class="ok-msg">Paid '+money(b.deposit_cents||b.total_cents,'USD')+'</span>'; }
       return '<tr><td>'+new Date(b.created_at).toLocaleDateString()+'</td><td>'+esc(b.service)+'</td><td>'+esc(b.name)+
         '<br><small>'+esc(b.email)+(b.phone?' · '+esc(b.phone):'')+'</small></td><td>'+when+'</td><td>'+(b.party_size||'-')+

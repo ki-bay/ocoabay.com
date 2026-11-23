@@ -54,10 +54,10 @@ src="https://www.facebook.com/tr?id=1054467597063400&ev=PageView&noscript=1"/></
   var T=lang==="es"
     ? {title:"Completa tu pago",sub:"Paga el saldo restante antes de tu llegada.",balance:"Saldo a pagar",exp:"Experiencia",when:"Fecha",pay:"Pagar ahora",sending:"Procesando…",
        done:"¡Pago completado!",donesub:"Tu reserva está totalmente pagada. ¡Te esperamos!",already:"Esta reserva ya está pagada en su totalidad.",
-       arrange:"Para completar el pago, contáctanos: info@ocoabay.com · +1 (849) 876-6563.",err:"Error. Intenta de nuevo.",noid:"Reserva no especificada."}
+       arrange:"Para completar el pago, contáctanos: info@ocoabay.com · llamadas +1 (849) 876-6563 · WhatsApp +1 (809) 866-1007.",err:"Error. Intenta de nuevo.",noid:"Reserva no especificada."}
     : {title:"Complete your payment",sub:"Pay the remaining balance before your arrival.",balance:"Balance due",exp:"Experience",when:"Date",pay:"Pay now",sending:"Processing…",
        done:"Payment complete!",donesub:"Your reservation is fully paid. See you soon!",already:"This reservation is already paid in full.",
-       arrange:"To complete payment, contact us: info@ocoabay.com · +1 (849) 876-6563.",err:"Error. Please try again.",noid:"No reservation specified."};
+       arrange:"To complete payment, contact us: info@ocoabay.com · calls +1 (849) 876-6563 · WhatsApp +1 (809) 866-1007.",err:"Error. Please try again.",noid:"No reservation specified."};
   var money=function(a,c){return c==="DOP"?"RD$"+new Intl.NumberFormat("es-DO",{maximumFractionDigits:0}).format(Math.round(a/100)):new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(a/100);};
   if(P.get("redirect_status")==="succeeded"){ root.innerHTML='<div class="pay-ok"><h1>'+T.done+'</h1><p>'+T.donesub+'</p></div>'; return; }
   if(!rid){ root.innerHTML='<p class="pay-msg">'+T.noid+'</p>'; return; }
