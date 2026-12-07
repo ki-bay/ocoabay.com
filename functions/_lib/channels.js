@@ -121,6 +121,10 @@ const OUTCOME = {
 };
 const CHANNEL = { whatsapp: "WhatsApp", instagram: "Instagram", web: "Web chat", email: "Email", messenger: "Messenger" };
 
+// Postgres regex (case-insensitive) for chats about photo sessions — kept specific so that "fotos del menú"
+// style questions don't get copied to the photographer.
+const PHOTO_RE = "(fot[oó]graf|photograph|sesi[oó]n(es)? de fotos?|sesi[oó]n fotogr|photo ?(shoot|session)|pre ?-?boda|preboda|propuesta de matrimonio|pedida de mano|pedir (la )?mano|marriage proposal|engagement (shoot|session|photo)|fotos? (de|para) (boda|pareja|compromiso|quincea|maternidad|cumplea|negocio|empresa|producto)|save the date|headshot)";
+
 export async function emailTranscript(env, sql, convId, channel, externalId, reason) {
   const conv = await sql`select c.language, c.status, c.transcript_sent_at, cu.name, cu.email, cu.phone,
       (select name from customers x where x.email = c.channel || ':' || c.external_id) channel_name
@@ -147,11 +151,15 @@ export async function emailTranscript(env, sql, convId, channel, externalId, rea
     channel === "instagram" && "Instagram DM",
   ].filter(Boolean).join(" · ") || "web visitor";
   const followUp = since ? " (follow-up)" : "";
+  // Photo-session chats also go to the official photographer (Babula Shots RD), who sends those quotes.
+  // Matched on the whole conversation: the customer's words, or the bot having shared the photo sessions page.
+  const [{ photo }] = await sql`select exists (select 1 from messages where conversation_id = ${convId} and (
+      (role = 'user' and content ~* ${PHOTO_RE}) or (role = 'assistant' and content ~* '(sesiones-de-fotos|photo-sessions)'))) photo`;
   const { sendEmail, staffRecipients } = await import("./email.js");
   await sendEmail(env, {
-    ...staffRecipients(env),
+    ...staffRecipients(env, photo ? (env.PHOTOGRAPHER_EMAIL || "info@babulashotsrd.com") : ""),
     ...(c.email && !c.email.includes(":") ? { replyTo: c.email } : {}),
-    subject: `${icon} ${en}${followUp} · ${ch} · ${name || (waNumber ? "+" + waNumber : externalId || "web visitor")}`,
+    subject: `${photo ? "📷 " : ""}${icon} ${en}${followUp} · ${ch} · ${name || (waNumber ? "+" + waNumber : externalId || "web visitor")}`,
     html: `<div style="font-family:Georgia,serif;max-width:640px;color:#2b1a12">
       <h3 style="color:#6b3f2a;margin-bottom:4px">${icon} ${en} / ${es}${since ? " — follow-up / seguimiento" : ""}</h3>
       <p style="color:#555;margin-top:0">${ch} · ${contact} · Language / Idioma: ${c.language || "en"}</p>

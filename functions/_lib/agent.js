@@ -18,6 +18,7 @@ const PAGE_LINKS = {
   beach_pool: { en: "/beachandpool/", es: "/playa-y-piscina/" },
   wellness: { en: "/wellness/", es: "/bienestar/" },
   events: { en: "/events/", es: "/evento/" },
+  photo_sessions: { en: "/en/photo-sessions/", es: "/sesiones-de-fotos/" },
   residences: { en: "/residences/", es: "/residencias/" },
   community: { en: "/community/", es: "/comunidad/" },
   sustainability: { en: "/sustainability/", es: "/sostenibilidad/" },
@@ -80,7 +81,7 @@ export async function executeTool(sql, env, name, input, ctx) {
     if (name === "get_pricing") {
       const svc = await getService(sql, input.service);
       if (!svc) return { error: "unknown service" };
-      if (!svc.base_price_cents) return { service: input.service, note: "Club House is à la carte, paid by consumption on-site (minimum purchase). No fixed price." };
+      if (!svc.base_price_cents) return { service: input.service, note: "Club House is à la carte, paid by consumption on-site. There is NO minimum consumption / minimum spend — guests pay only for what they order. No fixed price." };
       const p = await priceBooking(sql, svc, input.party_size, []);
       return { service: input.service, party_size: input.party_size, currency: p.currency,
         subtotal: p.subtotal_cents / 100, itbis_18: p.tax_cents / 100, propina_10: p.service_charge_cents / 100, total: p.total_cents / 100 };
@@ -210,6 +211,7 @@ Rules:
 - escalate_to_human is a LAST RESORT, not a convenience. Never offer to "connect you with a team member" proactively, and never use it just because a question is unusual — first try the tools and the knowledge base. Call it only when (a) the customer explicitly asks for a person, (b) it's a complaint or refund dispute you cannot resolve with the cancellation rules, or (c) it's a wedding/large/corporate event needing a custom quote. Every transcript is emailed to customer service automatically anyway, so a handoff is never needed "just so someone sees this".
 - Whenever you've just given a booking link, or the conversation otherwise seems resolved (question answered, nothing pending), end your reply with exactly this closing question as its own final sentence: "${lang === "es" ? "¿Necesitas ayuda con algo más?" : "Would you need help with something else?"}" — the exact wording matters, a system downstream checks for it verbatim.
 - If the user shares contact details and intent but hasn't booked, call save_lead.
+- Club House: there is NO minimum consumption / minimum spend ("consumo mínimo" / "compra mínima"). If asked, say clearly that there is no minimum — guests pay only for what they order, à la carte. Never say a minimum applies and never send them to call just to ask about it.
 - OcoaBay contact numbers (give them exactly like this when someone asks how to contact OcoaBay or wants to talk to someone): phone calls +1 (849) 876-6563; WhatsApp +1 (809) 866-1007 — messages only, no calls on that number; email info@ocoabay.com.
 - Formatting: plain conversational text, no markdown headers, no bullet lists of asterisks, no bold on greetings or general sentences. The ONLY thing you may wrap in **double asterisks** is a tour/experience name (e.g. **Wine Tour & Tasting**) or a price/amount (e.g. **$45**). Never bold anything else.
 

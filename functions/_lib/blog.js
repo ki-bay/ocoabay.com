@@ -171,7 +171,7 @@ export async function blogSitemap(env) {
   rows.forEach((r) => { (byPost[r.id] = byPost[r.id] || { updated: r.updated_at, langs: {} }).langs[r.lang] = L[r.lang].base + r.slug + "/"; });
   const alt = (langs) => Object.entries(langs).map(([l, u]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${SITE}${u}"/>`).join("");
   const urls = [`<url><loc>${SITE}/blog/</loc>${alt({ es: "/blog/", en: "/en/blog/" })}</url>`, `<url><loc>${SITE}/en/blog/</loc>${alt({ es: "/blog/", en: "/en/blog/" })}</url>`];
-  [{ es: "/regalos-corporativos/", en: "/en/corporate-gifts/" }, { es: "/eventos-corporativos/", en: "/en/corporate-events/" }]
+  [{ es: "/regalos-corporativos/", en: "/en/corporate-gifts/" }, { es: "/eventos-corporativos/", en: "/en/corporate-events/" }, { es: "/sesiones-de-fotos/", en: "/en/photo-sessions/" }]
     .forEach((pair) => Object.values(pair).forEach((u) => urls.push(`<url><loc>${SITE}${u}</loc>${alt(pair)}</url>`)));
   Object.values(byPost).forEach((p) => Object.values(p.langs).forEach((u) =>
     urls.push(`<url><loc>${SITE}${u}</loc><lastmod>${new Date(p.updated).toISOString()}</lastmod>${alt(p.langs)}</url>`)));

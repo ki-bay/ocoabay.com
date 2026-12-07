@@ -394,7 +394,7 @@ export async function onRequestPost(context) {
       return json({ ok: true, reservation_id: rid, state, payment: "arrange" });
     }
     if (body.action === "send_message") {
-      const c = await sql`select c.id, c.channel, c.external_id, cu.email customer_email, cu.name customer_name
+      const c = await sql`select c.id, c.channel, c.external_id, c.language, cu.email customer_email, cu.name customer_name
         from conversations c left join customers cu on cu.id = c.customer_id where c.id = ${body.id}`;
       if (!c.length) return json({ error: "Conversation not found" }, 404);
       const conv = c[0];
@@ -424,8 +424,9 @@ export async function onRequestPost(context) {
             // Web chat has no live push to the widget — email is the only reliable way to reach
             // someone who isn't actively watching it, so mirror the reply there too.
             const { sendEmail } = await import("../_lib/email.js");
-            await sendEmail(env, { to: conv.customer_email, subject: "Reply from OcoaBay",
-              html: `<p>Hi ${conv.customer_name || ""},</p><p>${text.replace(/\n/g, "<br>")}</p><p style="margin-top:14px;color:#7a7068;font-size:13px">Reply to this email, or continue the chat on our website.</p>` });
+            const es = conv.language === "es";
+            await sendEmail(env, { to: conv.customer_email, replyTo: "info@ocoabay.com", subject: es ? "Respuesta de OcoaBay" : "Reply from OcoaBay",
+              html: `<p>${es ? "Hola" : "Hi"} ${conv.customer_name || ""},</p><p>${text.replace(/\n/g, "<br>")}</p><p style="margin-top:14px;color:#7a7068;font-size:13px">${es ? "Responde a este correo o continúa el chat en nuestra web." : "Reply to this email, or continue the chat on our website."}</p>` });
             delivered = true;
           }
         } else { deliveryError = `Unknown channel "${conv.channel}" — reply saved to the thread only.`; }
