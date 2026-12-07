@@ -35,8 +35,8 @@ async function finalize(context, url) {
 
   if (ct.includes("text/html") && !url.pathname.startsWith("/admin")) {
     res = new HTMLRewriter()
-      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css?v=3"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
-      .on("body", { element(e) { e.append('<script src="/assets/chat.js?v=3" defer></script><script src="/assets/elementor-fallback.js" defer></script>', { html: true }); } })
+      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css?v=4"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
+      .on("body", { element(e) { e.append('<script src="/assets/chat.js?v=4" defer></script><script src="/assets/elementor-fallback.js" defer></script>', { html: true }); } })
       .transform(res);
   }
   return res;

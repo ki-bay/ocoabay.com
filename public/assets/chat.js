@@ -15,9 +15,10 @@
   // language is now only a fallback for language-neutral utility pages (cart, checkout, book…).
   var ES_SLUGS = { inicio:1,"regalos-corporativos":1,"eventos-corporativos":1,mision:1,fundadores:1,sostenibilidad:1,comunidad:1,"media-spa":1,vino:1,experiencias:1,
     "experiencia-completa":1,"tour-de-vinos-cata":1,"playa-y-piscina":1,gastronomia:1,jardin:1,evento:1,residencias:1,
-    bienestar:1,reservacion:1,contacto:1,blog:1 };
+    bienestar:1,reservacion:1,contacto:1,blog:1,"sesiones-de-fotos":1,documental:1 };
   var EN_SLUGS = { founders:1,community:1,"contact-us":1,events:1,experiences:1,"full-ocoabay-experience":1,
-    garden:1,gastronomy:1,"our-legacy":1,reservation:1,residences:1,sustainability:1,wellness:1,beachandpool:1,en:1 };
+    garden:1,gastronomy:1,"our-legacy":1,reservation:1,residences:1,sustainability:1,wellness:1,beachandpool:1,en:1,
+    wine:1,"wine-tour-tasting":1,media:1,documentary:1,"privacy-policy":1,"terms-of-use":1 };
   var seg = (location.pathname.split("/").filter(Boolean)[0] || "").toLowerCase();
   var qLang = new URLSearchParams(location.search).get("lang");
   var savedLang = sessionStorage.getItem("ocoa_lang");
@@ -25,6 +26,9 @@
   if (qLang === "es" || qLang === "en") lang = qLang;
   else if (ES_SLUGS[seg]) lang = "es";
   else if (seg === "" || EN_SLUGS[seg]) lang = "en";
+  // Pages rendered by the worker (blog, landings) set a real <html lang>; the old static pages all say
+  // en-US, so only a Spanish value is trusted here.
+  else if (/^es/i.test(document.documentElement.lang || "")) lang = "es";
   else if (savedLang === "es" || savedLang === "en") lang = savedLang;
   else lang = "en";
   sessionStorage.setItem("ocoa_lang", lang);
