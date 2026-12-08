@@ -39,12 +39,17 @@ export async function onRequestGet(context) {
     if (o.payment_intent) {
       pi = await stripe(env, `payment_intents/${o.payment_intent}`);
       if (pi && (pi.error || pi.status === "succeeded" || pi.status === "canceled")) pi = null;
+      // Intents created before the card-only switch still offer Cash App / Amazon Pay: replace them.
+      else if (pi && (pi.payment_method_types || []).join() !== "card" && pi.status === "requires_payment_method") {
+        await stripe(env, `payment_intents/${pi.id}/cancel`, {});
+        pi = null;
+      }
     }
     if (!pi) {
       pi = await stripe(env, "payment_intents", {
         amount: String(o.total_cents),
         currency: (o.currency || "usd").toLowerCase(),
-        "automatic_payment_methods[enabled]": "true",
+        "payment_method_types[0]": "card", // card only (Apple/Google Pay still show as card wallets) — no Cash App / Amazon Pay
         "metadata[order_id]": String(o.id),
         ...(o.email ? { receipt_email: o.email } : {}),
       });

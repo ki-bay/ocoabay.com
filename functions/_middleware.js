@@ -6,11 +6,91 @@
 //      (e.g. clicking the language-flag links) is always respected, in either direction.
 //  (1) Cutover guard — noindex while served from *.pages.dev (auto-lifts on the custom domain).
 //  (2) Injects the chat widget (CSS+JS) into HTML pages, except /admin. Asset-only, no mirror edits.
+//  (3) Language: every page knows the visitor's language (ES/EN) and keeps it (see applyLanguage).
+import { ES, EN, attrEs, ES_TO_EN, EN_TO_ES } from "./_lib/i18n-shop.js";
+
 const ENGLISH_COUNTRIES = new Set(["US", "CA", "GB", "AU", "NZ", "IE"]);
 const GEO_COOKIE = "ocoa_geo_redirected";
+const LANG_COOKIE = "ocoa_lang";
+
+// ---------- language ----------
+// Spanish and English pages are separate copies (PAIRS in i18n-shop.js); the shop, cart, checkout,
+// product, booking, privacy and terms pages exist once and follow the saved language.
+function pathLang(p) {
+  if (p === "/" || p === "/index.html" || p.startsWith("/en/")) return "en";
+  const seg = "/" + (p.split("/")[1] || "") + "/";
+  if (ES_TO_EN[seg]) return "es";
+  if (EN_TO_ES[seg]) return "en";
+  return null;
+}
+const cookieLang = (request) => { const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)ocoa_lang=(es|en)/); return m ? m[1] : null; };
+function resolveLang(request, url) {
+  const q = url.searchParams.get("lang");
+  const fromPath = pathLang(url.pathname);
+  const lang = q === "es" || q === "en" ? q : fromPath || cookieLang(request) || (ENGLISH_COUNTRIES.has((request.cf && request.cf.country) || "") ? "en" : "es");
+  // Remember it whenever the page itself says which language it is (or ?lang= asked for one).
+  const remember = (q === "es" || q === "en" || fromPath) && cookieLang(request) !== lang;
+  return { lang, shared: !fromPath, remember };
+}
+// The same page in the other language (null = no counterpart: stay and switch with ?lang=).
+function counterpart(pathname, lang) {
+  const p = pathname.replace(/index\.html$/, "");
+  const seg = "/" + (p.split("/")[1] || "") + "/";
+  if (lang === "es") { const t = ES_TO_EN[p] || (p === seg && ES_TO_EN[seg]); return t === "/" ? "/?lang=en" : t || null; }
+  return EN_TO_ES[p] || (p === seg && EN_TO_ES[seg]) || null;
+}
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (ENTITIES[e.toLowerCase()] ?? m));
+const escHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// Swaps whole text nodes whose (decoded, whitespace-collapsed) text is a dictionary key. Text arrives in
+// chunks: buffer until the node's last chunk, then write it back (translated or untouched).
+function textSwapper(dict) {
+  let buf = "";
+  return {
+    text(t) {
+      buf += t.text;
+      if (!t.lastInTextNode) { t.remove(); return; }
+      const raw = buf; buf = "";
+      const tr = raw.length < 4000 && dict[decode(raw).replace(/\s+/g, " ").trim()];
+      if (tr) t.replace(raw.match(/^\s*/)[0] + escHtml(tr) + raw.match(/\s*$/)[0], { html: true });
+      else if (raw) t.replace(raw, { html: true });
+    },
+  };
+}
+
+function applyLanguage(res, url, { lang, shared }) {
+  const es = lang === "es";
+  let rw = new HTMLRewriter()
+    .on("html", { element(e) { e.setAttribute("lang", es ? "es-DO" : "en-US"); e.setAttribute("data-ocoa-lang", lang); } })
+    // Header flag: Spanish pages link the US flag to "/", English pages the Dominican flag to "/inicio/".
+    .on('a[href="/"], a[href="/inicio/"]', { element(e) {
+      const href = e.getAttribute("href");
+      const isFlagHref = shared ? href === "/inicio/" : (es ? href === "/" : href === "/inicio/");
+      if (!isFlagHref) { if (shared && es && EN_TO_ES[href]) e.setAttribute("href", EN_TO_ES[href]); return; }
+      if (shared) { const u = new URL(url); u.searchParams.set("lang", es ? "en" : "es"); e.setAttribute("href", u.pathname + u.search); }
+      else { const c = counterpart(url.pathname, lang); if (c) e.setAttribute("href", c); }
+    } });
+  if (shared) {
+    // The shop pages are built with the English header: on Spanish show the US flag (switch to English).
+    if (es) rw = rw.on('img[src$="domflag.webp"]', { element(e) { e.setAttribute("src", "/wp-content/uploads/2025/06/en.webp"); e.removeAttribute("srcset"); e.removeAttribute("sizes"); } });
+    rw = rw.onDocument(textSwapper(es ? ES : EN));
+    if (es) {
+      rw = rw
+        .on("a[href]", { element(e) { const h = e.getAttribute("href"); if (h !== "/" && h !== "/inicio/" && EN_TO_ES[h]) e.setAttribute("href", EN_TO_ES[h]); } })
+        .on("[placeholder], [aria-label], input[type=submit][value], input[type=button][value], input[name=country][value]", { element(e) {
+          for (const a of ["placeholder", "aria-label", "value"]) { const v = e.getAttribute(a); const t = v && attrEs(decode(v).trim()); if (t) e.setAttribute(a, t); }
+        } });
+    }
+  }
+  return rw.transform(res);
+}
 
 async function finalize(context, url) {
   let res = await context.next();
+  const isPage = (res.headers.get("content-type") || "").includes("text/html") && !url.pathname.startsWith("/admin") && !url.pathname.startsWith("/api/");
+  const L = isPage ? resolveLang(context.request, url) : null;
   const headers = new Headers(res.headers);
   if (url.hostname.endsWith(".pages.dev")) headers.set("X-Robots-Tag", "noindex, nofollow");
   const ct = headers.get("content-type") || "";
@@ -35,9 +115,17 @@ async function finalize(context, url) {
 
   if (ct.includes("text/html") && !url.pathname.startsWith("/admin")) {
     res = new HTMLRewriter()
-      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css?v=4"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
-      .on("body", { element(e) { e.append('<script src="/assets/chat.js?v=4" defer></script><script src="/assets/elementor-fallback.js" defer></script>', { html: true }); } })
+      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css?v=5"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
+      .on("body", { element(e) { e.append('<script src="/assets/chat.js?v=5" defer></script><script src="/assets/elementor-fallback.js" defer></script>', { html: true }); } })
       .transform(res);
+  }
+  if (L) {
+    res = applyLanguage(res, url, L);
+    if (L.remember) {
+      const h = new Headers(res.headers);
+      h.append("Set-Cookie", `${LANG_COOKIE}=${L.lang}; Path=/; Max-Age=31536000; SameSite=Lax`);
+      res = new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+    }
   }
   return res;
 }
@@ -48,6 +136,10 @@ export async function onRequest(context) {
 
   if (url.pathname === "/") {
     const cookie = request.headers.get("Cookie") || "";
+    // Spanish chosen earlier: the bare domain opens the Spanish home (the flag to English carries ?lang=en).
+    if (!url.searchParams.get("lang") && cookieLang(request) === "es") {
+      return new Response(null, { status: 302, headers: { Location: "/inicio/" + url.search, "Cache-Control": "private, no-store", Vary: "Cookie" } });
+    }
     const alreadyDecided = new RegExp(`(^|;\\s*)${GEO_COOKIE}=1(;|$)`).test(cookie);
     if (!alreadyDecided) {
       const country = (request.cf && request.cf.country) || "";

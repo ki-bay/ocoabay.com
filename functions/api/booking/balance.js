@@ -29,7 +29,7 @@ export async function onRequestGet({ request, env }) {
     if (env.STRIPE_SECRET_KEY && env.STRIPE_PUBLISHABLE_KEY) {
       const pi = await stripeApi(env, "payment_intents", {
         amount: String(amount), currency: currency.toLowerCase(),
-        "automatic_payment_methods[enabled]": "true",
+        "payment_method_types[0]": "card", // card only (Apple/Google Pay still show as card wallets) — no Cash App / Amazon Pay
         "metadata[reservation_id]": String(r.id), "metadata[kind]": "balance",
         ...(r.email ? { receipt_email: r.email } : {}),
       });

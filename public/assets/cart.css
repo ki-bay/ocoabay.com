@@ -105,3 +105,33 @@ a.add_to_cart_button.added::after{content:" ✓"}
 #ocoa-reservation .ocoa-btn-primary{width:100%;text-align:center;padding:15px;font-size:15px;margin-top:6px}
 .ocoa-resv-ok{text-align:center;padding:30px 0}
 .ocoa-resv-ok h4{color:#74181B;font-size:22px;margin:0 0 10px}
+
+/* The Elementor theme kit styles every <a> (dark red text) and every <button> (red box, padding) with
+   higher specificity than the rules above: that hid the "Checkout" label (red on red) and turned the
+   × buttons into big red squares in the cart drawer. Scoped overrides so the theme can't win. */
+a.ocoa-btn-primary, a.ocoa-btn-primary:visited, a.ocoa-btn-primary:hover, a.ocoa-btn-primary:focus,
+button.ocoa-btn-primary, button.ocoa-btn-primary:hover { color: #fff !important; background: #74181B !important; }
+a.ocoa-btn-primary:hover, button.ocoa-btn-primary:hover { background: #5a1316 !important; }
+#ocoa-drawer .ocoa-drawer-x, #ocoa-drawer .ocoa-rm, .ocoa-cart-table .ocoa-rm {
+  background: none !important; border: 0 !important; box-shadow: none !important; padding: 4px 8px !important;
+  width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; border-radius: 4px !important; }
+#ocoa-drawer .ocoa-drawer-x { color: #212121 !important; font-size: 28px !important; }
+#ocoa-drawer .ocoa-rm, .ocoa-cart-table .ocoa-rm { color: #b9a89c !important; font-size: 22px !important; }
+#ocoa-drawer .ocoa-drawer-x:hover, #ocoa-drawer .ocoa-rm:hover, .ocoa-cart-table .ocoa-rm:hover { color: #a01a1f !important; }
+#ocoa-drawer .ocoa-drawer-x:focus-visible, #ocoa-drawer .ocoa-rm:focus-visible { outline: 2px solid #74181B !important; outline-offset: 2px; }
+.ocoa-qty button, .ocoa-qty button:hover, .ocoa-qty button:focus {
+  width: 34px !important; height: 34px !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: #faf7f4 !important; color: #212121 !important; font-size: 18px !important; line-height: 1 !important; box-shadow: none !important; }
+.ocoa-qty button:hover { background: #f0e6dd !important; }
+.ocoa-qty span { color: #212121; }
+#ocoa-pay-btn { width: 100%; text-align: center; padding: 16px !important; font-size: 15px !important; }
+#ocoa-pay-btn:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 700px) {
+  /* the 5-column cart table doesn't fit a phone: scroll it sideways inside its own box */
+  .ocoa-cart-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ocoa-cart-table td, .ocoa-cart-table th { padding: 12px 8px; white-space: nowrap; }
+  .ocoa-cart-table td img { width: 48px; height: auto; }
+}
+.ocoa-cart-table td.ocoa-ci { display: flex; align-items: center; gap: 12px; }
+.ocoa-cart-table td.ocoa-ci img { flex: none; }
+.ocoa-cart-table td.ocoa-ci span { position: static !important; }

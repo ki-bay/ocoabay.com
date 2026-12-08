@@ -23,7 +23,10 @@
   var qLang = new URLSearchParams(location.search).get("lang");
   var savedLang = sessionStorage.getItem("ocoa_lang");
   var lang;
+  // The server now stamps every page with the visitor's language (data-ocoa-lang): it wins when present.
+  var pageLang = document.documentElement.getAttribute("data-ocoa-lang");
   if (qLang === "es" || qLang === "en") lang = qLang;
+  else if (pageLang === "es" || pageLang === "en") lang = pageLang;
   else if (ES_SLUGS[seg]) lang = "es";
   else if (seg === "" || EN_SLUGS[seg]) lang = "en";
   // Pages rendered by the worker (blog, landings) set a real <html lang>; the old static pages all say

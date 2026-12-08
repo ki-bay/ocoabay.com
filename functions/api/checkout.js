@@ -4,6 +4,7 @@
 import { neon } from "@neondatabase/serverless";
 import { loadCart, priceCart } from "../_lib/pricing.js";
 import { getSessionCustomer } from "../_lib/auth.js";
+import { langFromRequest } from "../_lib/i18n-shop.js";
 
 function getCookie(request, name) {
   const h = request.headers.get("Cookie") || "";
@@ -36,11 +37,12 @@ export async function onRequestPost(context) {
 
     const rows = await sql`insert into orders
       (status, email, name, phone, shipping, items, subtotal_cents, discount_cents, shipping_cents,
-       tax_cents, total_cents, currency, coupon_code, notes, customer_id)
+       tax_cents, total_cents, currency, coupon_code, notes, customer_id, language)
       values ('pending_payment', ${email}, ${name}, ${body.phone || null}, ${JSON.stringify(shipping)},
         ${JSON.stringify(priced.lines)}, ${priced.subtotal_cents}, ${priced.discount_cents},
         ${priced.shipping_cents}, ${priced.tax_cents}, ${priced.total_cents}, ${priced.currency},
-        ${priced.coupon?.code || null}, ${body.notes || null}, ${customer?.id || null})
+        ${priced.coupon?.code || null}, ${body.notes || null}, ${customer?.id || null},
+        ${body.lang === "es" || body.lang === "en" ? body.lang : langFromRequest(request)})
       returning id`;
     const orderId = rows[0].id;
 

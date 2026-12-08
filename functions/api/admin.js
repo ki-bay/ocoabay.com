@@ -242,14 +242,14 @@ export async function onRequestPost(context) {
     const body = await request.json();
     if (body.action === "status") {
       if (!STATUSES.includes(body.status)) return json({ error: "Bad status" }, 400);
-      const before = await sql`select status, items, payment_intent, total_cents, currency, email, name from orders where id = ${body.id}`;
+      const before = await sql`select status, items, payment_intent, total_cents, currency, email, name, language from orders where id = ${body.id}`;
       if (!before.length) return json({ error: "Order not found" }, 404);
       const prevStatus = before[0].status;
       const wasAlreadyClosed = prevStatus === "cancelled" || prevStatus === "refunded";
 
       const paid = body.status === "completed" || body.status === "processing";
       const rows = await sql`update orders set status = ${body.status}, paid_at = case when ${paid} and paid_at is null then now() else paid_at end
-        where id = ${body.id} returning id, email, name, tracking, fulfillment_method`;
+        where id = ${body.id} returning id, email, name, tracking, fulfillment_method, language`;
 
       // Cancelling or refunding (for the first time) puts stock back.
       if ((body.status === "cancelled" || body.status === "refunded") && !wasAlreadyClosed) {
@@ -261,7 +261,7 @@ export async function onRequestPost(context) {
       if (body.status === "shipped" && rows.length) {
         try {
           const { sendShippedEmail } = await import("../_lib/email.js");
-          await sendShippedEmail(env, { orderId: rows[0].id, email: rows[0].email, name: rows[0].name, tracking: rows[0].tracking, fulfillmentMethod: rows[0].fulfillment_method });
+          await sendShippedEmail(env, { orderId: rows[0].id, email: rows[0].email, name: rows[0].name, tracking: rows[0].tracking, fulfillmentMethod: rows[0].fulfillment_method, lang: rows[0].language || "en" });
         } catch (_) {}
       }
 
@@ -274,7 +274,7 @@ export async function onRequestPost(context) {
             refundResult = { issued: true };
             try {
               const { sendRefundEmail } = await import("../_lib/email.js");
-              await sendRefundEmail(env, { orderId: body.id, email: before[0].email, name: before[0].name, amountCents: before[0].total_cents, currency: before[0].currency });
+              await sendRefundEmail(env, { orderId: body.id, email: before[0].email, name: before[0].name, amountCents: before[0].total_cents, currency: before[0].currency, lang: before[0].language || "en" });
             } catch (_) {}
           } else {
             refundResult = { issued: false, reason: r && r.error ? r.error.message : "Stripe refund failed" };

@@ -2,7 +2,31 @@
    Backend: /api/cart, /api/checkout, /api/order, /api/auth. Money in cents. */
 (function () {
   "use strict";
-  var money = function (c, cur) { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "USD" }).format((c || 0) / 100); };
+  // Language comes from the page (the middleware sets data-ocoa-lang from the visitor's saved choice).
+  var de = document.documentElement;
+  var LANG = (de.getAttribute("data-ocoa-lang") || de.lang || "en").slice(0, 2) === "es" ? "es" : "en";
+  var T = {
+    en: { yourCart: "Your Cart", close: "Close", loading: "Loading…", empty: "Your cart is empty.", emptyPage: "Your cart is currently empty.",
+      returnShop: "Return to shop", subtotal: "Subtotal", viewCart: "View cart", checkout: "Checkout", addFail: "Could not add to cart",
+      discount: "Discount", shipping: "Shipping", free: "Free", tax: "Tax (ITBIS)", total: "Total", outStock: "Out of stock", onlyLeft: "Only {n} left",
+      product: "Product", price: "Price", qty: "Qty", coupon: "Coupon code", apply: "Apply", proceed: "Proceed to checkout", couponOk: "Coupon applied",
+      payFail: "Card payment couldn't start. Please try again in a moment, or contact us: WhatsApp ", placeOrder: "Place order", payNow: "Pay now",
+      payHint: "Enter your details, then pay securely by card (Stripe).", processing: "Processing…", paymentFailed: "Payment failed.",
+      needName: "Please enter your name.", needEmail: "Please enter a valid email.", placing: "Placing order…", orderFail: "Could not place order.",
+      network: "Network error.", noOrder: "No order specified.", notFound: "Order not found.", thanks: "Thank you, {name}!",
+      received: "Order {id} received. A confirmation was sent to {email}.", continueShop: "Continue shopping", remove: "Remove" },
+    es: { yourCart: "Tu carrito", close: "Cerrar", loading: "Cargando…", empty: "Tu carrito está vacío.", emptyPage: "Tu carrito está vacío.",
+      returnShop: "Volver a la tienda", subtotal: "Subtotal", viewCart: "Ver carrito", checkout: "Finalizar compra", addFail: "No se pudo añadir al carrito",
+      discount: "Descuento", shipping: "Envío", free: "Gratis", tax: "Impuesto (ITBIS)", total: "Total", outStock: "Agotado", onlyLeft: "Solo quedan {n}",
+      product: "Producto", price: "Precio", qty: "Cant.", coupon: "Código de cupón", apply: "Aplicar", proceed: "Continuar al pago", couponOk: "Cupón aplicado",
+      payFail: "No se pudo iniciar el pago con tarjeta. Inténtalo de nuevo en un momento o contáctanos: WhatsApp ", placeOrder: "Realizar pedido", payNow: "Pagar ahora",
+      payHint: "Ingresa tus datos y luego paga de forma segura con tarjeta (Stripe).", processing: "Procesando…", paymentFailed: "El pago no se completó.",
+      needName: "Por favor escribe tu nombre.", needEmail: "Por favor escribe un correo válido.", placing: "Realizando pedido…", orderFail: "No se pudo realizar el pedido.",
+      network: "Error de conexión.", noOrder: "No se indicó ningún pedido.", notFound: "Pedido no encontrado.", thanks: "¡Gracias, {name}!",
+      received: "Recibimos tu pedido {id}. Enviamos la confirmación a {email}.", continueShop: "Seguir comprando", remove: "Quitar" },
+  }[LANG];
+  var tt = function (k, v) { return String(T[k]).replace(/\{(\w+)\}/g, function (_, n) { return v && v[n] != null ? v[n] : ""; }); };
+  var money = function (c, cur) { return new Intl.NumberFormat(LANG === "es" ? "es-DO" : "en-US", { style: "currency", currency: cur || "USD" }).format((c || 0) / 100); };
   function api(url, body) {
     return fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body) }
       : { credentials: "same-origin" }).then(function (r) { return r.json(); });
@@ -23,7 +47,7 @@
     drawer = document.createElement("div");
     drawer.id = "ocoa-drawer";
     drawer.innerHTML = '<div class="ocoa-drawer-bg"></div><aside class="ocoa-drawer-panel">' +
-      '<header><span>Your Cart</span><button class="ocoa-drawer-x" aria-label="Close">×</button></header>' +
+      '<header><span>' + T.yourCart + '</span><button class="ocoa-drawer-x" aria-label="' + T.close + '">×</button></header>' +
       '<div class="ocoa-drawer-body"></div></aside>';
     document.body.appendChild(drawer);
     drawer.querySelector(".ocoa-drawer-bg").addEventListener("click", closeDrawer);
@@ -34,16 +58,16 @@
   function closeDrawer() { if (drawer) drawer.classList.remove("open"); }
   function renderDrawer() {
     var body = drawer.querySelector(".ocoa-drawer-body");
-    body.innerHTML = '<p class="ocoa-cart-loading">Loading…</p>';
+    body.innerHTML = '<p class="ocoa-cart-loading">' + T.loading + '</p>';
     api("/api/cart").then(function (c) {
-      if (!c.lines || !c.lines.length) { body.innerHTML = '<p style="padding:24px;text-align:center">Your cart is empty.</p>'; return; }
+      if (!c.lines || !c.lines.length) { body.innerHTML = '<p style="padding:24px;text-align:center">' + T.empty + '</p>'; return; }
       body.innerHTML = c.lines.map(function (l) {
         return '<div class="ocoa-dl" data-pid="' + l.product_id + '">' + (l.image ? '<img src="' + l.image + '">' : "") +
           '<div class="ocoa-dl-info"><strong>' + l.name + "</strong><span>" + l.qty + " × " + money(l.price_cents, c.currency) + "</span></div>" +
-          '<button class="ocoa-rm" data-act="rm">×</button></div>';
+          '<button class="ocoa-rm" data-act="rm" aria-label="' + T.remove + '">×</button></div>';
       }).join("") +
-        '<div class="ocoa-dl-foot"><div class="ocoa-totals"><span>Subtotal</span><strong>' + money(c.subtotal_cents, c.currency) + "</strong></div>" +
-        '<a class="ocoa-btn" href="/cart/">View cart</a><a class="ocoa-btn ocoa-btn-primary" href="/checkout/">Checkout</a></div>';
+        '<div class="ocoa-dl-foot"><div class="ocoa-totals"><span>' + T.subtotal + '</span><strong>' + money(c.subtotal_cents, c.currency) + "</strong></div>" +
+        '<a class="ocoa-btn" href="/cart/">' + T.viewCart + '</a><a class="ocoa-btn ocoa-btn-primary" href="/checkout/">' + T.checkout + '</a></div>';
       body.querySelectorAll("button[data-act=rm]").forEach(function (b) {
         b.addEventListener("click", function () {
           api("/api/cart", { action: "remove", product_id: parseInt(b.closest(".ocoa-dl").dataset.pid, 10) })
@@ -69,7 +93,7 @@
       api("/api/cart", { action: "add", product_id: pid, qty: qty }).then(function (c) {
         add.classList.remove("loading"); add.classList.add("added"); setBadge(c.count); openDrawer();
         if (window.fbq) fbq("track", "AddToCart", { content_ids: [String(pid)], content_type: "product", currency: c.currency || "USD", value: (c.total_cents || 0) / 100 });
-      }).catch(function () { add.classList.remove("loading"); toast("Could not add to cart"); });
+      }).catch(function () { add.classList.remove("loading"); toast(T.addFail); });
       return;
     }
     var basket = e.target.closest(".xoo-wsc-basket, [data-ocoa-cart-link]");
@@ -78,11 +102,11 @@
 
   // ---------- totals block ----------
   function totalsHTML(c) {
-    var rows = '<div class="row"><span>Subtotal</span><span>' + money(c.subtotal_cents, c.currency) + "</span></div>";
-    if (c.discount_cents) rows += '<div class="row"><span>Discount' + (c.coupon ? " (" + c.coupon.code + ")" : "") + "</span><span>−" + money(c.discount_cents, c.currency) + "</span></div>";
-    rows += '<div class="row"><span>Shipping</span><span>' + (c.shipping_cents ? money(c.shipping_cents, c.currency) : "Free") + "</span></div>";
-    rows += '<div class="row"><span>Tax (ITBIS)</span><span>' + money(c.tax_cents, c.currency) + "</span></div>";
-    rows += '<div class="row" style="font-size:18px;border:0"><span>Total</span><strong>' + money(c.total_cents, c.currency) + "</strong></div>";
+    var rows = '<div class="row"><span>' + T.subtotal + '</span><span>' + money(c.subtotal_cents, c.currency) + "</span></div>";
+    if (c.discount_cents) rows += '<div class="row"><span>' + T.discount + (c.coupon ? " (" + c.coupon.code + ")" : "") + "</span><span>−" + money(c.discount_cents, c.currency) + "</span></div>";
+    rows += '<div class="row"><span>' + T.shipping + '</span><span>' + (c.shipping_cents ? money(c.shipping_cents, c.currency) : T.free) + "</span></div>";
+    rows += '<div class="row"><span>' + T.tax + '</span><span>' + money(c.tax_cents, c.currency) + "</span></div>";
+    rows += '<div class="row" style="font-size:18px;border:0"><span>' + T.total + '</span><strong>' + money(c.total_cents, c.currency) + "</strong></div>";
     return rows;
   }
 
@@ -90,25 +114,25 @@
   function renderCart() {
     var root = document.getElementById("ocoa-cart-root"); if (!root) return;
     var summaryOnly = root.dataset.summary === "1";
-    root.innerHTML = '<p class="ocoa-cart-loading">Loading…</p>';
+    root.innerHTML = '<p class="ocoa-cart-loading">' + T.loading + '</p>';
     api("/api/cart").then(function (c) {
       if (!c.lines || !c.lines.length) {
-        root.innerHTML = '<div class="ocoa-cart-empty"><p>Your cart is currently empty.</p><a class="ocoa-btn" href="/products/">Return to shop</a></div>';
+        root.innerHTML = '<div class="ocoa-cart-empty"><p>' + T.emptyPage + '</p><a class="ocoa-btn" href="/products/">' + T.returnShop + '</a></div>';
         return;
       }
       if (summaryOnly) { root.innerHTML = '<div class="ocoa-totals-block">' + totalsHTML(c) + "</div>"; return; }
       var rows = c.lines.map(function (l) {
-        var stock = l.stock_status === "outofstock" ? '<em style="color:#b00">Out of stock</em>' : (l.low_stock ? '<em style="color:#c87">Only ' + l.low_stock + " left</em>" : "");
+        var stock = l.stock_status === "outofstock" ? '<em style="color:#b00">' + T.outStock + '</em>' : (l.low_stock ? '<em style="color:#c87">' + tt("onlyLeft", { n: l.low_stock }) + "</em>" : "");
         return '<tr data-pid="' + l.product_id + '"><td class="ocoa-ci">' + (l.image ? '<img src="' + l.image + '">' : "") +
           "<span>" + l.name + " " + stock + "</span></td><td>" + money(l.price_cents, c.currency) +
           '</td><td><div class="ocoa-qty"><button data-act="dec">−</button><span>' + l.qty + '</span><button data-act="inc">+</button></div></td><td>' +
-          money(l.line_total_cents, c.currency) + '</td><td><button class="ocoa-rm" data-act="rm">×</button></td></tr>';
+          money(l.line_total_cents, c.currency) + '</td><td><button class="ocoa-rm" data-act="rm" aria-label="' + T.remove + '">×</button></td></tr>';
       }).join("");
       root.innerHTML =
-        '<table class="ocoa-cart-table"><thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead><tbody>' + rows + "</tbody></table>" +
-        '<div class="ocoa-cart-grid"><div class="ocoa-coupon"><input id="ocoa-coupon" placeholder="Coupon code" value="' + (c.coupon ? c.coupon.code : "") + '"><button class="ocoa-btn" id="ocoa-coupon-btn">Apply</button>' +
+        '<table class="ocoa-cart-table"><thead><tr><th>' + T.product + '</th><th>' + T.price + '</th><th>' + T.qty + '</th><th>' + T.subtotal + '</th><th></th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        '<div class="ocoa-cart-grid"><div class="ocoa-coupon"><input id="ocoa-coupon" placeholder="' + T.coupon + '" value="' + (c.coupon ? c.coupon.code : "") + '"><button class="ocoa-btn" id="ocoa-coupon-btn">' + T.apply + '</button>' +
         '<div class="ocoa-coupon-msg">' + (c.coupon_error || "") + "</div></div>" +
-        '<div class="ocoa-totals-block">' + totalsHTML(c) + '<a class="ocoa-btn ocoa-btn-primary" href="/checkout/" style="margin-top:14px;display:block;text-align:center">Proceed to checkout</a></div></div>';
+        '<div class="ocoa-totals-block">' + totalsHTML(c) + '<a class="ocoa-btn ocoa-btn-primary" href="/checkout/" style="margin-top:14px;display:block;text-align:center">' + T.proceed + '</a></div></div>';
       root.querySelectorAll("button[data-act]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var tr = btn.closest("tr"), pid = parseInt(tr.dataset.pid, 10), act = btn.dataset.act, cur = parseInt(tr.querySelector(".ocoa-qty span").textContent, 10);
@@ -118,7 +142,7 @@
       });
       var cbtn = root.querySelector("#ocoa-coupon-btn");
       if (cbtn) cbtn.addEventListener("click", function () {
-        api("/api/cart", { action: "coupon", code: root.querySelector("#ocoa-coupon").value.trim() }).then(function (c) { setBadge(c.count); renderCart(); if (!c.coupon_error && c.coupon) toast("Coupon applied"); });
+        api("/api/cart", { action: "coupon", code: root.querySelector("#ocoa-coupon").value.trim() }).then(function (c) { setBadge(c.count); renderCart(); if (!c.coupon_error && c.coupon) toast(T.couponOk); });
       });
     });
   }
@@ -134,19 +158,26 @@
     });
   }
 
+  // Checkout is card-only (Stripe): if the card form can't start, say so and keep the customer on the page.
+  function payUnavailable(msg, btn) {
+    if (msg) msg.innerHTML = T.payFail +
+      '<a href="https://wa.me/18098661007">+1 (809) 866-1007</a> · <a href="mailto:info@ocoabay.com">info@ocoabay.com</a>';
+    if (btn) { btn.disabled = false; btn.textContent = T.placeOrder; }
+  }
+
   function armCardPayment(p, orderId, msg, btn) {
     loadStripeJs().then(function () {
       var stripe = window.Stripe(p.publishable_key);
-      var elements = stripe.elements({ clientSecret: p.client_secret });
+      var elements = stripe.elements({ clientSecret: p.client_secret, locale: LANG });
       elements.create("payment").mount("#ocoa-pay-element");
       var note = document.getElementById("ocoa-pay-note"); if (note) note.style.display = "none";
       var el = document.getElementById("ocoa-pay-element"); if (el) el.style.display = "block";
       _stripe = { stripe: stripe, elements: elements, orderId: orderId };
-      if (btn) { btn.disabled = false; btn.textContent = "Pay now"; }
+      if (btn) { btn.disabled = false; btn.textContent = T.payNow; }
       if (msg) msg.textContent = "";
     }).catch(function () {
-      // Stripe.js failed to load — fall back to the no-card confirmation.
-      location.href = "/order-confirmation/?order=" + encodeURIComponent(orderId);
+      // Card payment only: never finish an order without paying. Let the customer retry.
+      payUnavailable(msg, btn);
     });
   }
 
@@ -156,7 +187,7 @@
 
     // If card payment is configured, hint it up front.
     api("/api/payment").then(function (p) {
-      if (p && p.enabled) { var note = document.getElementById("ocoa-pay-note"); if (note) note.textContent = "Enter your details, then pay securely by card."; }
+      if (p && p.enabled) { var note = document.getElementById("ocoa-pay-note"); if (note) note.textContent = T.payHint; }
     }).catch(function () {});
 
     form.addEventListener("submit", function (e) {
@@ -166,32 +197,32 @@
 
       // Step 2: card form is armed -> confirm the payment.
       if (_stripe) {
-        if (btn) { btn.disabled = true; btn.textContent = "Processing…"; }
+        if (btn) { btn.disabled = true; btn.textContent = T.processing; }
         _stripe.stripe.confirmPayment({
           elements: _stripe.elements,
           confirmParams: { return_url: location.origin + "/order-confirmation/?order=" + encodeURIComponent(_stripe.orderId) },
         }).then(function (res) {
-          if (res && res.error) { if (msg) msg.textContent = res.error.message || "Payment failed."; if (btn) { btn.disabled = false; btn.textContent = "Pay now"; } }
+          if (res && res.error) { if (msg) msg.textContent = res.error.message || T.paymentFailed; if (btn) { btn.disabled = false; btn.textContent = T.payNow; } }
           // On success Stripe redirects to return_url.
         });
         return;
       }
 
       // Step 1: validate, create the order, then arm payment (or finish).
-      var data = {}; form.querySelectorAll("input, textarea").forEach(function (i) { if (i.name) data[i.name] = i.value; });
+      var data = { lang: LANG }; form.querySelectorAll("input, textarea").forEach(function (i) { if (i.name) data[i.name] = i.value; });
       var email = data.email || "";
-      if (!data.name) { if (msg) msg.textContent = "Please enter your name."; return; }
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { if (msg) msg.textContent = "Please enter a valid email."; return; }
-      if (btn) { btn.disabled = true; btn.textContent = "Placing order…"; }
+      if (!data.name) { if (msg) msg.textContent = T.needName; return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { if (msg) msg.textContent = T.needEmail; return; }
+      if (btn) { btn.disabled = true; btn.textContent = T.placing; }
       if (window.fbq) fbq("track", "InitiateCheckout");
       api("/api/checkout", data).then(function (r) {
-        if (!(r.ok && r.order_id)) { if (msg) msg.textContent = r.error || "Could not place order."; if (btn) { btn.disabled = false; btn.textContent = "Place order"; } return; }
+        if (!(r.ok && r.order_id)) { if (msg) msg.textContent = r.error || T.orderFail; if (btn) { btn.disabled = false; btn.textContent = T.placeOrder; } return; }
         var oid = r.order_id;
         fetch("/api/payment?order_id=" + encodeURIComponent(oid)).then(function (x) { return x.json(); }).then(function (p) {
           if (p && p.enabled && p.client_secret) armCardPayment(p, oid, msg, btn);
-          else location.href = "/order-confirmation/?order=" + encodeURIComponent(oid);
-        }).catch(function () { location.href = "/order-confirmation/?order=" + encodeURIComponent(oid); });
-      }).catch(function () { if (msg) msg.textContent = "Network error."; if (btn) { btn.disabled = false; btn.textContent = "Place order"; } });
+          else payUnavailable(msg, btn);
+        }).catch(function () { payUnavailable(msg, btn); });
+      }).catch(function () { if (msg) msg.textContent = T.network; if (btn) { btn.disabled = false; btn.textContent = T.placeOrder; } });
     });
   }
 
@@ -199,15 +230,16 @@
   function renderOrder() {
     var root = document.getElementById("ocoa-order-root"); if (!root) return;
     var id = new URLSearchParams(location.search).get("order");
-    if (!id) { root.innerHTML = "<p>No order specified.</p>"; return; }
+    if (!id) { root.innerHTML = "<p>" + T.noOrder + "</p>"; return; }
     api("/api/order?id=" + encodeURIComponent(id)).then(function (o) {
-      if (o.error) { root.innerHTML = "<p>Order not found.</p>"; return; }
+      if (o.error) { root.innerHTML = "<p>" + T.notFound + "</p>"; return; }
       var rows = (o.items || []).map(function (l) { return '<div class="row"><span>' + l.name + " × " + l.qty + "</span><strong>" + money(l.line_total_cents, o.currency) + "</strong></div>"; }).join("");
-      root.innerHTML = '<div class="ocoa-order-ok"><h2>Thank you, ' + (o.name || "") + "!</h2><p>Order <code>" + String(o.id).slice(0, 8) +
-        "</code> received. A confirmation was sent to <strong>" + o.email + "</strong>.</p></div>" +
+      var esc = function (s) { return String(s || "").replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); };
+      root.innerHTML = '<div class="ocoa-order-ok"><h2>' + tt("thanks", { name: esc(o.name) }) + "</h2><p>" +
+        tt("received", { id: "<code>" + String(o.id).slice(0, 8) + "</code>", email: "<strong>" + esc(o.email) + "</strong>" }) + "</p></div>" +
         '<div class="ocoa-summary" style="max-width:520px;margin:24px auto">' + rows +
-        '<div class="row" style="border:0;font-size:18px"><span>Total</span><strong>' + money(o.total_cents, o.currency) + "</strong></div>" +
-        '<a class="ocoa-btn" href="/products/" style="margin-top:16px">Continue shopping</a></div>';
+        '<div class="row" style="border:0;font-size:18px"><span>' + T.total + '</span><strong>' + money(o.total_cents, o.currency) + "</strong></div>" +
+        '<a class="ocoa-btn" href="/products/" style="margin-top:16px">' + T.continueShop + '</a></div>';
       setBadge(0);
       // sessionStorage guard: a page refresh on /order-confirmation/ must not re-fire Purchase.
       var firedKey = "ocoa_fbq_purchase_" + o.id;

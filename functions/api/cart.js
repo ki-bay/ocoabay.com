@@ -5,6 +5,7 @@
 //   POST /api/cart {action:'coupon', code}        apply/replace coupon ('' to remove)
 //   POST /api/cart {action:'country', country}     set shipping country for estimate
 import { neon } from "@neondatabase/serverless";
+import { localizeLines, langFromRequest } from "../_lib/i18n-shop.js";
 import { loadCart, priceCart } from "../_lib/pricing.js";
 
 const COOKIE = "cart_id";
@@ -26,7 +27,7 @@ export async function onRequestGet(context) {
     const id = getCookie(request, COOKIE);
     const cart = await loadCart(sql, id);
     const priced = await priceCart(sql, cart ? cart.items : [], { couponCode: cart?.coupon_code, country: cart?.country });
-    return json({ cart_id: id, ...priced });
+    return json({ cart_id: id, ...priced, lines: localizeLines(priced.lines, langFromRequest(request)) });
   } catch (e) { return json({ error: e.message }, { status: 500 }); }
 }
 
@@ -74,6 +75,6 @@ export async function onRequestPost(context) {
     // if coupon invalid, drop it from the cart so it doesn't stick
     if (priced.coupon_error) await sql`update carts set coupon_code = null where id = ${id}`;
     const cookie = `${COOKIE}=${id}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
-    return json({ cart_id: id, ...priced }, { cookie });
+    return json({ cart_id: id, ...priced, lines: localizeLines(priced.lines, langFromRequest(request)) }, { cookie });
   } catch (e) { return json({ error: e.message }, { status: 500 }); }
 }

@@ -113,48 +113,66 @@ export async function sendStaffOrderAlert(env, { orderId, email, name, priced, p
   return sendEmail(env, { to, cc, subject: `New order${paid ? " (paid)" : ""}: ${name} — ${money(priced.total_cents, priced.currency)}`, html: layout("New shop order", body) });
 }
 
-export async function sendOrderEmail(env, { orderId, email, name, priced, paid = false, shipTo }) {
+// Customer order emails follow the language the order was placed in (orders.language).
+export async function sendOrderEmail(env, { orderId, email, name, priced, paid = false, shipTo, lang = "en" }) {
+  const es = lang === "es", ref = String(orderId).slice(0, 8);
+  const { productName } = await import("./i18n-shop.js");
   const rows = (priced.lines || []).map(
-    (l) => `<tr><td>${l.name} × ${l.qty}</td><td align="right">${money(l.line_total_cents, priced.currency)}</td></tr>`
+    (l) => `<tr><td>${productName(l.name, lang)} × ${l.qty}</td><td align="right">${money(l.line_total_cents, priced.currency)}</td></tr>`
   ).join("");
   const intro = paid
-    ? `<p>Thanks for your payment — order <strong>${String(orderId).slice(0, 8)}</strong> is confirmed and will be shipped soon.</p>`
-    : `<p>We've received your order <strong>${String(orderId).slice(0, 8)}</strong>. We'll be in touch to arrange payment.</p>`;
+    ? (es ? `<p>Gracias por tu pago: el pedido <strong>${ref}</strong> está confirmado y lo enviaremos pronto.</p>`
+          : `<p>Thanks for your payment — order <strong>${ref}</strong> is confirmed and will be shipped soon.</p>`)
+    : (es ? `<p>Recibimos tu pedido <strong>${ref}</strong>.</p>` : `<p>We've received your order <strong>${ref}</strong>.</p>`);
   const s = shipTo || {};
   const shipLines = [name, s.address, s.city, s.country, s.phone].filter(Boolean);
   const shipBlock = shipLines.length
-    ? `<p style="margin-top:16px"><strong>Shipping to:</strong><br>${shipLines.join("<br>")}</p>`
+    ? `<p style="margin-top:16px"><strong>${es ? "Enviar a" : "Shipping to"}:</strong><br>${shipLines.join("<br>")}</p>`
     : "";
-  const notesBlock = s.notes ? `<p style="margin-top:10px"><strong>Notes:</strong> ${s.notes}</p>` : "";
-  const html = layout(`Thank you, ${name}!`, `
+  const notesBlock = s.notes ? `<p style="margin-top:10px"><strong>${es ? "Notas" : "Notes"}:</strong> ${s.notes}</p>` : "";
+  const html = layout(es ? `¡Gracias, ${name}!` : `Thank you, ${name}!`, `
     ${intro}
     <table style="width:100%;border-collapse:collapse">${rows}
       <tr><td><strong>Subtotal</strong></td><td align="right">${money(priced.subtotal_cents, priced.currency)}</td></tr>
-      ${priced.discount_cents ? `<tr><td>Discount</td><td align="right">−${money(priced.discount_cents, priced.currency)}</td></tr>` : ""}
-      <tr><td>Shipping</td><td align="right">${money(priced.shipping_cents, priced.currency)}</td></tr>
-      <tr><td>Tax</td><td align="right">${money(priced.tax_cents, priced.currency)}</td></tr>
+      ${priced.discount_cents ? `<tr><td>${es ? "Descuento" : "Discount"}</td><td align="right">−${money(priced.discount_cents, priced.currency)}</td></tr>` : ""}
+      <tr><td>${es ? "Envío" : "Shipping"}</td><td align="right">${money(priced.shipping_cents, priced.currency)}</td></tr>
+      <tr><td>${es ? "Impuesto (ITBIS)" : "Tax"}</td><td align="right">${money(priced.tax_cents, priced.currency)}</td></tr>
       <tr><td><strong>Total</strong></td><td align="right"><strong>${money(priced.total_cents, priced.currency)}</strong></td></tr>
-    </table>${shipBlock}${notesBlock}${chatButton(env, { lang: "en", name, email, kind: "order", ref: String(orderId).slice(0, 8) })}`);
-  return sendEmail(env, { bccStaff: true, to: email, subject: `Your OcoaBay order ${String(orderId).slice(0, 8)}`, html });
+    </table>${shipBlock}${notesBlock}${chatButton(env, { lang, name, email, kind: "order", ref })}`);
+  return sendEmail(env, { bccStaff: true, to: email, subject: es ? `Tu pedido OcoaBay ${ref}` : `Your OcoaBay order ${ref}`, html });
 }
 
 const FULFILLMENT_TEXT = {
-  pickup_ocoabay: "Your order is ready for pickup at OcoaBay.",
-  pickup_santo_domingo: "Your order is ready for pickup at our Santo Domingo location — Calle Paseo de los Locutores.",
-  customer_messenger: "Your order is ready — your messenger can collect it now.",
-  bm_cargo: "Your order has shipped via BM Cargo.",
+  en: {
+    pickup_ocoabay: "Your order is ready for pickup at OcoaBay.",
+    pickup_santo_domingo: "Your order is ready for pickup at our Santo Domingo location — Calle Paseo de los Locutores.",
+    customer_messenger: "Your order is ready — your messenger can collect it now.",
+    bm_cargo: "Your order has shipped via BM Cargo.",
+    default: "Your order is on its way.",
+  },
+  es: {
+    pickup_ocoabay: "Tu pedido está listo para recoger en OcoaBay.",
+    pickup_santo_domingo: "Tu pedido está listo para recoger en nuestro punto de Santo Domingo — Calle Paseo de los Locutores.",
+    customer_messenger: "Tu pedido está listo: tu mensajero ya puede recogerlo.",
+    bm_cargo: "Tu pedido fue enviado por BM Cargo.",
+    default: "Tu pedido va en camino.",
+  },
 };
 
-export async function sendShippedEmail(env, { orderId, email, name, tracking, fulfillmentMethod }) {
-  const line = FULFILLMENT_TEXT[fulfillmentMethod] || "Your order is on its way.";
-  const trackingHtml = tracking ? `<p style="margin-top:10px"><strong>Tracking / reference:</strong> ${tracking}</p>` : "";
-  const body = `<p>${line}</p>${trackingHtml}<p style="margin-top:14px;color:${BRAND.muted};font-size:13px">Order ${String(orderId).slice(0, 8)}</p>`;
-  return sendEmail(env, { bccStaff: true, to: email, subject: `Your OcoaBay order is ready — ${String(orderId).slice(0, 8)}`, html: layout(`Good news, ${name}!`, body) });
+export async function sendShippedEmail(env, { orderId, email, name, tracking, fulfillmentMethod, lang = "en" }) {
+  const es = lang === "es", ref = String(orderId).slice(0, 8), F = FULFILLMENT_TEXT[es ? "es" : "en"];
+  const line = F[fulfillmentMethod] || F.default;
+  const trackingHtml = tracking ? `<p style="margin-top:10px"><strong>${es ? "Seguimiento / referencia" : "Tracking / reference"}:</strong> ${tracking}</p>` : "";
+  const body = `<p>${line}</p>${trackingHtml}<p style="margin-top:14px;color:${BRAND.muted};font-size:13px">${es ? "Pedido" : "Order"} ${ref}</p>`;
+  return sendEmail(env, { bccStaff: true, to: email, subject: es ? `Tu pedido OcoaBay está listo — ${ref}` : `Your OcoaBay order is ready — ${ref}`, html: layout(es ? `¡Buenas noticias, ${name}!` : `Good news, ${name}!`, body) });
 }
 
-export async function sendRefundEmail(env, { orderId, email, name, amountCents, currency }) {
-  const body = `<p>We've refunded <strong>${money(amountCents, currency)}</strong> for order ${String(orderId).slice(0, 8)}. It should appear on your original payment method within 5-10 business days, depending on your bank.</p>`;
-  return sendEmail(env, { bccStaff: true, to: email, subject: `Refund confirmed — order ${String(orderId).slice(0, 8)}`, html: layout(`Hi ${name},`, body) });
+export async function sendRefundEmail(env, { orderId, email, name, amountCents, currency, lang = "en" }) {
+  const es = lang === "es", ref = String(orderId).slice(0, 8);
+  const body = es
+    ? `<p>Reembolsamos <strong>${money(amountCents, currency)}</strong> del pedido ${ref}. Debería aparecer en tu método de pago original en 5 a 10 días hábiles, según tu banco.</p>`
+    : `<p>We've refunded <strong>${money(amountCents, currency)}</strong> for order ${ref}. It should appear on your original payment method within 5-10 business days, depending on your bank.</p>`;
+  return sendEmail(env, { bccStaff: true, to: email, subject: es ? `Reembolso confirmado — pedido ${ref}` : `Refund confirmed — order ${ref}`, html: layout(es ? `Hola, ${name}:` : `Hi ${name},`, body) });
 }
 
 export async function sendWelcomeEmail(env, { email, name }) {

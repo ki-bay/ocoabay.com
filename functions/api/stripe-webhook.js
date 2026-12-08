@@ -51,11 +51,11 @@ export async function onRequestPost(context) {
       // Match by the PaymentIntent id we stored on the order; fall back to the metadata order_id.
       let rows = await sql`update orders set status = 'processing', paid_at = now()
         where payment_intent = ${pi.id} and status = 'pending_payment'
-        returning id, email, name, phone, shipping, notes, items, currency, subtotal_cents, discount_cents, shipping_cents, tax_cents, total_cents`;
+        returning id, email, name, phone, shipping, notes, items, currency, subtotal_cents, discount_cents, shipping_cents, tax_cents, total_cents, language`;
       if (!rows.length && orderId) {
         rows = await sql`update orders set status = 'processing', paid_at = now(), payment_intent = ${pi.id}
           where id = ${orderId} and status = 'pending_payment'
-          returning id, email, name, phone, shipping, notes, items, currency, subtotal_cents, discount_cents, shipping_cents, tax_cents, total_cents`;
+          returning id, email, name, phone, shipping, notes, items, currency, subtotal_cents, discount_cents, shipping_cents, tax_cents, total_cents, language`;
       }
       if (rows.length) {
         const o = rows[0];
@@ -67,7 +67,7 @@ export async function onRequestPost(context) {
             shipping_cents: o.shipping_cents, tax_cents: o.tax_cents, total_cents: o.total_cents,
           };
           const shipTo = { ...(o.shipping || {}), phone: o.phone || (o.shipping || {}).phone, notes: o.notes };
-          await sendOrderEmail(env, { orderId: o.id, email: o.email, name: o.name, priced, paid: true, shipTo });
+          await sendOrderEmail(env, { orderId: o.id, email: o.email, name: o.name, priced, paid: true, shipTo, lang: o.language || "en" });
           await sendStaffOrderAlert(env, { orderId: o.id, email: o.email, name: o.name, priced, paid: true, sql, phone: o.phone });
         } catch (_) {}
       }
