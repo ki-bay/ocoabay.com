@@ -170,7 +170,7 @@ export const ES = {
   "Continue Shopping": "Seguir comprando", "Return to Shop": "Volver a la tienda",
   "Checkout": "Finalizar compra", "Checkout – OcoaBay": "Finalizar compra – OcoaBay", "Contact & shipping": "Contacto y envío",
   "Full name *": "Nombre completo *", "Email *": "Correo electrónico *", "Email": "Correo electrónico", "Phone": "Teléfono",
-  "City": "Ciudad", "Country": "País", "Order notes (optional)": "Notas del pedido (opcional)", "Order summary": "Resumen del pedido",
+  "City": "Ciudad", "Phone / WhatsApp *": "Teléfono / WhatsApp *", "Country": "País", "Order notes (optional)": "Notas del pedido (opcional)", "Order summary": "Resumen del pedido",
   "Place order": "Realizar pedido", "Secure card payment by Stripe. Enter your details, then pay by card.": "Pago seguro con tarjeta a través de Stripe. Ingresa tus datos y luego paga con tarjeta.",
   "Order Confirmation – OcoaBay": "Confirmación del pedido – OcoaBay", "My Account": "Mi cuenta", "My Account – OcoaBay": "Mi cuenta – OcoaBay",
 

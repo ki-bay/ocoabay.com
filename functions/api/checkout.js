@@ -21,6 +21,10 @@ export async function onRequestPost(context) {
     const name = (body.name || "").trim();
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Valid email required" }, 400);
     if (!name) return json({ error: "Name required" }, 400);
+    // Deliveries in DR are coordinated by phone/WhatsApp: a number is required (at least 7 digits).
+    if ((String(body.phone || "").match(/\d/g) || []).length < 7) {
+      return json({ error: body.lang === "es" ? "Escribe tu teléfono / WhatsApp para coordinar la entrega." : "Please enter your phone / WhatsApp number so we can coordinate delivery." }, 400);
+    }
 
     const sql = neon(env.DATABASE_URL);
     const cartId = getCookie(request, "cart_id");
