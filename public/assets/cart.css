@@ -140,3 +140,10 @@ a.ocoa-btn-primary:hover, button.ocoa-btn-primary:hover { background: #5a1316 !i
 .ocoa-buynow { display: block; width: 100%; max-width: 340px; margin-top: 12px; border: 0 !important; cursor: pointer; font: inherit;
   padding: 14px 22px !important; font-size: 14px !important; letter-spacing: .05em; text-transform: uppercase; border-radius: 6px !important; }
 .ocoa-buynow:disabled { opacity: .7; cursor: wait; }
+
+/* Checkout: delivery or pickup */
+.ocoa-fulfil{border:1px solid #e5dcd3;border-radius:8px;padding:12px 14px 14px;margin:18px 0 6px}
+.ocoa-fulfil legend{font-weight:600;padding:0 6px}
+.ocoa-fulfil .ocoa-fopt{display:flex !important;align-items:center;gap:10px;margin:8px 0 !important;font-weight:400;cursor:pointer}
+.ocoa-fulfil .ocoa-fopt input{width:auto !important;margin:0 !important}
+.ocoa-pickup-info{background:#f7f1ea;border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.5}

@@ -1,10 +1,11 @@
 // POST /api/checkout — create an order from the current cart (no card capture yet).
-// Body: { name, email, phone, address, city, country, notes }
+// Body: { name, email, phone, fulfillment, address, city, country, notes } — address required for delivery only
 // Snapshots subtotal/discount/shipping/tax/total, decrements stock, clears cart.
 import { neon } from "@neondatabase/serverless";
 import { loadCart, priceCart } from "../_lib/pricing.js";
 import { getSessionCustomer } from "../_lib/auth.js";
 import { langFromRequest } from "../_lib/i18n-shop.js";
+import { normFulfillment, isPickup } from "../_lib/fulfillment.js";
 
 function getCookie(request, name) {
   const h = request.headers.get("Cookie") || "";
@@ -26,6 +27,11 @@ export async function onRequestPost(context) {
       return json({ error: body.lang === "es" ? "Escribe tu teléfono / WhatsApp para coordinar la entrega." : "Please enter your phone / WhatsApp number so we can coordinate delivery." }, 400);
     }
 
+    const fulfillment = normFulfillment(body.fulfillment);
+    if (fulfillment === "delivery" && !String(body.address || "").trim()) {
+      return json({ error: body.lang === "es" ? "Escribe la dirección de entrega o elige recoger el pedido." : "Please enter a delivery address or choose pickup." }, 400);
+    }
+
     const sql = neon(env.DATABASE_URL);
     const cartId = getCookie(request, "cart_id");
     const cart = await loadCart(sql, cartId);
@@ -33,20 +39,21 @@ export async function onRequestPost(context) {
     if (!items.length) return json({ error: "Cart is empty" }, 400);
 
     const country = (body.country || cart?.country || "DO").toUpperCase();
-    const priced = await priceCart(sql, items, { couponCode: cart?.coupon_code, country });
+    const priced = await priceCart(sql, items, { couponCode: cart?.coupon_code, country, fulfillment });
     if (!priced.lines.length) return json({ error: "No valid items" }, 400);
 
     const customer = await getSessionCustomer(sql, request);
-    const shipping = { address: body.address || null, city: body.city || null, country, phone: body.phone || null };
+    const pickup = isPickup(fulfillment);
+    const shipping = { method: fulfillment, address: pickup ? null : body.address || null, city: pickup ? null : body.city || null, country, phone: body.phone || null };
 
     const rows = await sql`insert into orders
       (status, email, name, phone, shipping, items, subtotal_cents, discount_cents, shipping_cents,
-       tax_cents, total_cents, currency, coupon_code, notes, customer_id, language)
+       tax_cents, total_cents, currency, coupon_code, notes, customer_id, language, fulfillment_method)
       values ('pending_payment', ${email}, ${name}, ${body.phone || null}, ${JSON.stringify(shipping)},
         ${JSON.stringify(priced.lines)}, ${priced.subtotal_cents}, ${priced.discount_cents},
         ${priced.shipping_cents}, ${priced.tax_cents}, ${priced.total_cents}, ${priced.currency},
         ${priced.coupon?.code || null}, ${body.notes || null}, ${customer?.id || null},
-        ${body.lang === "es" || body.lang === "en" ? body.lang : langFromRequest(request)})
+        ${body.lang === "es" || body.lang === "en" ? body.lang : langFromRequest(request)}, ${pickup ? fulfillment : null})
       returning id`;
     const orderId = rows[0].id;
 
@@ -64,7 +71,7 @@ export async function onRequestPost(context) {
       try {
         const { sendOrderEmail, sendStaffOrderAlert } = await import("../_lib/email.js");
         await sendOrderEmail(env, { orderId, email, name, priced, shipTo: { ...shipping, notes: body.notes || null } });
-        await sendStaffOrderAlert(env, { orderId, email, name, priced, paid: false });
+        await sendStaffOrderAlert(env, { orderId, email, name, priced, paid: false, shipping });
       } catch (_) {}
     }
 

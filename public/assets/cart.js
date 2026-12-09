@@ -12,7 +12,7 @@
       product: "Product", price: "Price", qty: "Qty", coupon: "Coupon code", apply: "Apply", proceed: "Proceed to checkout", couponOk: "Coupon applied",
       payFail: "Card payment couldn't start. Please try again in a moment, or contact us: WhatsApp ", placeOrder: "Place order", payNow: "Pay now",
       payHint: "Enter your details, then pay securely by card (Stripe).", processing: "Processing…", paymentFailed: "Payment failed.",
-      needName: "Please enter your name.", needEmail: "Please enter a valid email.", needPhone: "Please enter your phone / WhatsApp number so we can coordinate delivery.", placing: "Placing order…", orderFail: "Could not place order.",
+      needName: "Please enter your name.", needEmail: "Please enter a valid email.", needPhone: "Please enter your phone / WhatsApp number so we can coordinate delivery.", needAddress: "Please enter a delivery address, or choose pickup.", pickup: "Pickup", placing: "Placing order…", orderFail: "Could not place order.",
       network: "Network error.", noOrder: "No order specified.", notFound: "Order not found.", thanks: "Thank you, {name}!",
       received: "Order {id} received. A confirmation was sent to {email}.", continueShop: "Continue shopping", remove: "Remove", buying: "Going to checkout…" },
     es: { yourCart: "Tu carrito", close: "Cerrar", loading: "Cargando…", empty: "Tu carrito está vacío.", emptyPage: "Tu carrito está vacío.",
@@ -21,7 +21,7 @@
       product: "Producto", price: "Precio", qty: "Cant.", coupon: "Código de cupón", apply: "Aplicar", proceed: "Continuar al pago", couponOk: "Cupón aplicado",
       payFail: "No se pudo iniciar el pago con tarjeta. Inténtalo de nuevo en un momento o contáctanos: WhatsApp ", placeOrder: "Realizar pedido", payNow: "Pagar ahora",
       payHint: "Ingresa tus datos y luego paga de forma segura con tarjeta (Stripe).", processing: "Procesando…", paymentFailed: "El pago no se completó.",
-      needName: "Por favor escribe tu nombre.", needEmail: "Por favor escribe un correo válido.", needPhone: "Por favor escribe tu teléfono / WhatsApp para coordinar la entrega.", placing: "Realizando pedido…", orderFail: "No se pudo realizar el pedido.",
+      needName: "Por favor escribe tu nombre.", needEmail: "Por favor escribe un correo válido.", needPhone: "Por favor escribe tu teléfono / WhatsApp para coordinar la entrega.", needAddress: "Escribe la dirección de entrega o elige recoger el pedido.", pickup: "Recogida", placing: "Realizando pedido…", orderFail: "No se pudo realizar el pedido.",
       network: "Error de conexión.", noOrder: "No se indicó ningún pedido.", notFound: "Pedido no encontrado.", thanks: "¡Gracias, {name}!",
       received: "Recibimos tu pedido {id}. Enviamos la confirmación a {email}.", continueShop: "Seguir comprando", remove: "Quitar", buying: "Yendo al pago…" },
   }[LANG];
@@ -134,7 +134,7 @@
   function totalsHTML(c) {
     var rows = '<div class="row"><span>' + T.subtotal + '</span><span>' + money(c.subtotal_cents, c.currency) + "</span></div>";
     if (c.discount_cents) rows += '<div class="row"><span>' + T.discount + (c.coupon ? " (" + c.coupon.code + ")" : "") + "</span><span>−" + money(c.discount_cents, c.currency) + "</span></div>";
-    rows += '<div class="row"><span>' + T.shipping + '</span><span>' + (c.shipping_cents ? money(c.shipping_cents, c.currency) : T.free) + "</span></div>";
+    rows += '<div class="row"><span>' + (c.fulfillment && c.fulfillment !== "delivery" ? T.pickup : T.shipping) + '</span><span>' + (c.shipping_cents ? money(c.shipping_cents, c.currency) : T.free) + "</span></div>";
     rows += '<div class="row"><span>' + T.tax + '</span><span>' + money(c.tax_cents, c.currency) + "</span></div>";
     rows += '<div class="row" style="font-size:18px;border:0"><span>' + T.total + '</span><strong>' + money(c.total_cents, c.currency) + "</strong></div>";
     return rows;
@@ -215,6 +215,19 @@
     var form = document.getElementById("ocoa-checkout-form"); if (!form) return;
     var msgL = document.getElementById("ocoa-pay-msg");
 
+    // Delivery or pickup: pickup hides the address fields, shows where to collect, and drops shipping.
+    function syncFulfil(save) {
+      var r = form.querySelector("input[name=fulfillment]:checked"), v = r ? r.value : "delivery";
+      var sf = document.getElementById("ocoa-ship-fields"); if (sf) sf.style.display = v === "delivery" ? "" : "none";
+      form.querySelectorAll(".ocoa-pickup-info").forEach(function (d) { d.hidden = d.getAttribute("data-pickup") !== v; });
+      if (save) api("/api/cart", { action: "fulfillment", fulfillment: v }).then(function () { renderCart(); }).catch(function () {});
+    }
+    form.querySelectorAll("input[name=fulfillment]").forEach(function (r) { r.addEventListener("change", function () { if (!_stripe) syncFulfil(true); }); });
+    api("/api/cart").then(function (c) {
+      var cur = c && c.fulfillment ? form.querySelector('input[name=fulfillment][value="' + c.fulfillment + '"]') : null;
+      if (cur) cur.checked = true; syncFulfil(false);
+    }).catch(function () { syncFulfil(false); });
+
     // If card payment is configured, hint it up front.
     api("/api/payment").then(function (p) {
       if (p && p.enabled) { var note = document.getElementById("ocoa-pay-note"); if (note) note.textContent = T.payHint; }
@@ -239,10 +252,11 @@
       }
 
       // Step 1: validate, create the order, then arm payment (or finish).
-      var data = { lang: LANG }; form.querySelectorAll("input, textarea").forEach(function (i) { if (i.name) data[i.name] = i.value; });
+      var data = { lang: LANG }; form.querySelectorAll("input, textarea").forEach(function (i) { if (i.name && !(i.type === "radio" && !i.checked)) data[i.name] = i.value; });
       var email = data.email || "";
       if (!data.name) { if (msg) msg.textContent = T.needName; return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { if (msg) msg.textContent = T.needEmail; return; }
+      if ((data.fulfillment || "delivery") === "delivery" && !String(data.address || "").trim()) { if (msg) msg.textContent = T.needAddress; var ad = form.querySelector("[name=address]"); if (ad) ad.focus(); return; }
       if ((String(data.phone || "").match(/\d/g) || []).length < 7) { if (msg) msg.textContent = T.needPhone; var ph = form.querySelector("[name=phone]"); if (ph) ph.focus(); return; }
       if (btn) { btn.disabled = true; btn.textContent = T.placing; }
       if (window.fbq) fbq("track", "InitiateCheckout");

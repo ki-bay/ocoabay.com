@@ -3,7 +3,7 @@
 
 export async function loadCart(sql, id) {
   if (!id) return null;
-  const rows = await sql`select id, items, coupon_code, country from carts where id = ${id} limit 1`;
+  const rows = await sql`select id, items, coupon_code, country, fulfillment from carts where id = ${id} limit 1`;
   return rows[0] || null;
 }
 
@@ -35,7 +35,7 @@ export function normalizeCountry(c) {
   return k; // falls back to the country-null default rate if no exact match
 }
 
-// items: [{product_id, qty}], opts: {couponCode, country}
+// items: [{product_id, qty}], opts: {couponCode, country, fulfillment} — pickup orders pay no shipping
 export async function priceCart(sql, items, opts = {}) {
   const out = {
     lines: [], subtotal_cents: 0, discount_cents: 0, shipping_cents: 0, tax_cents: 0,
@@ -84,7 +84,9 @@ export async function priceCart(sql, items, opts = {}) {
   const country = normalizeCountry(opts.country);
   const ship = await sql`select flat_cents, free_over_cents from shipping_rates
     where active = true and (country = ${country} or country is null) order by sort limit 1`;
-  if (ship[0] && !out.free_shipping) {
+  out.fulfillment = opts.fulfillment || "delivery";
+  const pickup = opts.fulfillment && opts.fulfillment !== "delivery";
+  if (ship[0] && !out.free_shipping && !pickup) {
     const r = ship[0];
     out.shipping_cents = (r.free_over_cents != null && taxable >= r.free_over_cents) ? 0 : (r.flat_cents || 0);
   }

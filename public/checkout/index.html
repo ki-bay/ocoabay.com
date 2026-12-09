@@ -582,9 +582,19 @@ Only by paid reservation. For more information, click on the link.</h6>				</div
     <label>Full name *</label><input name="name" required>
     <label>Email *</label><input name="email" type="email" required>
     <label>Phone / WhatsApp *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+1 809 000 0000">
-    <label>Address</label><input name="address">
+    <fieldset class="ocoa-fulfil" id="ocoa-fulfil">
+      <legend>Delivery or pickup *</legend>
+      <label class="ocoa-fopt"><input type="radio" name="fulfillment" value="delivery" checked> <span>Home delivery</span></label>
+      <label class="ocoa-fopt"><input type="radio" name="fulfillment" value="pickup_santo_domingo"> <span>Pickup in Santo Domingo (Evaristo Morales) · free</span></label>
+      <label class="ocoa-fopt"><input type="radio" name="fulfillment" value="pickup_ocoabay"> <span>Pickup at the OcoaBay winery · free</span></label>
+      <div class="ocoa-pickup-info" data-pickup="pickup_santo_domingo" hidden><strong>Calle Paseo de los Locutores #41 B, Evaristo Morales, Santo Domingo</strong><br>Contact: Wilkin, +1 (829) 295-7513<br>We'll let you know when your order is ready for pickup.</div>
+      <div class="ocoa-pickup-info" data-pickup="pickup_ocoabay" hidden><strong>OcoaBay, Bahía de Ocoa, Carretera Hatillo Palmar de Ocoa, Azua</strong><br>Coordinate your pickup by WhatsApp: +1 (809) 866-1007<br>We'll let you know when your order is ready for pickup.</div>
+    </fieldset>
+    <div id="ocoa-ship-fields">
+    <label>Address *</label><input name="address" autocomplete="street-address">
     <label>City</label><input name="city">
     <label>Country</label><input name="country" value="Dominican Republic">
+    </div>
     <label>Order notes (optional)</label><textarea name="notes" rows="3" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:6px" placeholder="Delivery instructions, etc."></textarea>
     <p id="ocoa-pay-note" style="margin-top:16px;color:#6b5a4f;font-size:14px">Secure card payment by Stripe. Enter your details, then pay by card.</p>
     <div id="ocoa-pay-element" style="display:none;margin:14px 0"></div>

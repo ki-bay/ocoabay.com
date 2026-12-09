@@ -98,13 +98,17 @@ export async function sendStaffInquiryAlert(env, { name, email, phone, experienc
   return sendEmail(env, { to, cc, subject: `New reservation request: ${name} — ${experience || "unspecified experience"}`, html: layout("New reservation request", body) });
 }
 
-export async function sendStaffOrderAlert(env, { orderId, email, name, priced, paid = false, sql = null, phone = null }) {
+export async function sendStaffOrderAlert(env, { orderId, email, name, priced, paid = false, sql = null, phone = null, shipping = null }) {
   if (sql && paid) { try { const { transcriptsForCustomer } = await import("./channels.js"); await transcriptsForCustomer(env, sql, { email, phone }); } catch (_) {} }
   const { to, cc } = staffRecipients(env);
   const rows = (priced.lines || []).map(
     (l) => `<tr><td>${l.name} × ${l.qty}</td><td align="right">${money(l.line_total_cents, priced.currency)}</td></tr>`
   ).join("");
-  const body = `<p>${paid ? "Payment received — ready to fulfill." : "Order placed — no online payment yet, needs manual follow-up."}</p>
+  const { PICKUP } = await import("./fulfillment.js");
+  const sh = shipping || {}, P = PICKUP[sh.method] && PICKUP[sh.method].en;
+  const how = P ? `<p><strong>🛍️ ${P.label}</strong> — ${P.where}</p>`
+    : `<p><strong>🚚 Delivery</strong>${[sh.address, sh.city, sh.country].filter(Boolean).length ? " — " + [sh.address, sh.city, sh.country].filter(Boolean).join(", ") : ""}</p>`;
+  const body = `<p>${paid ? "Payment received — ready to fulfill." : "Order placed — no online payment yet, needs manual follow-up."}</p>${how}
     <table style="width:100%;border-collapse:collapse">${rows}
       <tr><td><strong>Total</strong></td><td align="right"><strong>${money(priced.total_cents, priced.currency)}</strong></td></tr>
     </table>
@@ -125,8 +129,12 @@ export async function sendOrderEmail(env, { orderId, email, name, priced, paid =
           : `<p>Thanks for your payment — order <strong>${ref}</strong> is confirmed and will be shipped soon.</p>`)
     : (es ? `<p>Recibimos tu pedido <strong>${ref}</strong>.</p>` : `<p>We've received your order <strong>${ref}</strong>.</p>`);
   const s = shipTo || {};
+  const { PICKUP } = await import("./fulfillment.js");
+  const P = PICKUP[s.method] && PICKUP[s.method][es ? "es" : "en"];
   const shipLines = [name, s.address, s.city, s.country, s.phone].filter(Boolean);
-  const shipBlock = shipLines.length
+  const shipBlock = P
+    ? `<p style="margin-top:16px"><strong>${es ? "Recogida" : "Pickup"}: ${P.label}</strong><br>${P.where}<br>${P.contact}<br>${es ? "Te avisaremos cuando tu pedido esté listo para recoger. Trae tu número de pedido." : "We'll let you know when your order is ready for pickup. Bring your order number."}</p>`
+    : shipLines.length
     ? `<p style="margin-top:16px"><strong>${es ? "Enviar a" : "Shipping to"}:</strong><br>${shipLines.join("<br>")}</p>`
     : "";
   const notesBlock = s.notes ? `<p style="margin-top:10px"><strong>${es ? "Notas" : "Notes"}:</strong> ${s.notes}</p>` : "";
@@ -135,7 +143,7 @@ export async function sendOrderEmail(env, { orderId, email, name, priced, paid =
     <table style="width:100%;border-collapse:collapse">${rows}
       <tr><td><strong>Subtotal</strong></td><td align="right">${money(priced.subtotal_cents, priced.currency)}</td></tr>
       ${priced.discount_cents ? `<tr><td>${es ? "Descuento" : "Discount"}</td><td align="right">−${money(priced.discount_cents, priced.currency)}</td></tr>` : ""}
-      <tr><td>${es ? "Envío" : "Shipping"}</td><td align="right">${money(priced.shipping_cents, priced.currency)}</td></tr>
+      <tr><td>${P ? (es ? "Recogida" : "Pickup") : es ? "Envío" : "Shipping"}</td><td align="right">${P ? (es ? "Gratis" : "Free") : money(priced.shipping_cents, priced.currency)}</td></tr>
       <tr><td>${es ? "Impuesto (ITBIS)" : "Tax"}</td><td align="right">${money(priced.tax_cents, priced.currency)}</td></tr>
       <tr><td><strong>Total</strong></td><td align="right"><strong>${money(priced.total_cents, priced.currency)}</strong></td></tr>
     </table>${shipBlock}${notesBlock}${chatButton(env, { lang, name, email, kind: "order", ref })}`);

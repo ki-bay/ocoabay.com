@@ -68,7 +68,7 @@ export async function onRequestPost(context) {
           };
           const shipTo = { ...(o.shipping || {}), phone: o.phone || (o.shipping || {}).phone, notes: o.notes };
           await sendOrderEmail(env, { orderId: o.id, email: o.email, name: o.name, priced, paid: true, shipTo, lang: o.language || "en" });
-          await sendStaffOrderAlert(env, { orderId: o.id, email: o.email, name: o.name, priced, paid: true, sql, phone: o.phone });
+          await sendStaffOrderAlert(env, { orderId: o.id, email: o.email, name: o.name, priced, paid: true, sql, phone: o.phone, shipping: o.shipping });
         } catch (_) {}
       }
     }

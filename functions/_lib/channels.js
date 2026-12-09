@@ -30,7 +30,7 @@ export function closesConversation(userText, lastBotMessage) {
 export function detectLang(text, fallback) {
   if (fallback) return fallback;
   var t = (text || "").toLowerCase();
-  if (/[áéíóúñ¿¡]/.test(t) || /\b(hola|gracias|cu[aá]nto|precio|reserva|disponib|buenas|por favor|d[ií]a)\b/.test(t)) return "es";
+  if (/[áéíóúñ¿¡]/.test(t) || /\b(hola|gracias|cu[aá]nto|precio|reserva\w*|disponib\w*|buen[oa]s?|por favor|d[ií]as?|tardes|noches|quiero|quisiera|d[oó]nde|comprar|vinos?|para|personas|ma[ñn]ana|hoy|necesito|informaci[oó]n|puedo|tienen|saludos)\b/.test(t)) return "es";
   return "en";
 }
 
@@ -69,6 +69,9 @@ export async function handleInbound(env, sql, { channel, externalId, text, name 
   let convId, lang, transcriptSentAt = null, lastBotMessage = null;
   if (conv.length) {
     convId = conv[0].id; lang = conv[0].language || "en"; transcriptSentAt = conv[0].transcript_sent_at;
+    // A conversation opened with a word we didn't recognise as Spanish ("Buenos dias") was stuck in English:
+    // switch to Spanish as soon as the customer clearly writes in Spanish.
+    if (lang !== "es" && detectLang(text) === "es") { lang = "es"; await sql`update conversations set language = 'es' where id = ${convId}`; }
     const lastAssistant = await sql`select content from messages where conversation_id = ${convId} and role = 'assistant' order by at desc limit 1`;
     lastBotMessage = lastAssistant.length ? lastAssistant[0].content : null;
   } else {
