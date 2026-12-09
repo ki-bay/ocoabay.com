@@ -47,3 +47,15 @@
 .ocoa-opt.dim{opacity:.45}
 .ocoa-opt-status{margin-top:10px;font-size:13px;color:#7a7068;line-height:1.5}
 .ocoa-opt-status a{color:#74181B;font-weight:600}
+
+/* KiBay sister-brand section (wine + KiBay pages), injected by the middleware */
+.ocoa-kibay{background:#f7f1ea;padding:56px 20px;font-family:inherit}
+.ocoa-kibay-in{max-width:760px;margin:0 auto;text-align:center}
+.ocoa-kibay-eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:12px;color:#74181B;margin:0 0 8px}
+.ocoa-kibay h2{margin:0 0 14px;color:#2b1a12;text-wrap:balance}
+.ocoa-kibay p{color:#4a3a30;line-height:1.6}
+.ocoa-kibay-links{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.ocoa-kibay-links a{display:inline-block;padding:11px 20px;border:1px solid #74181B;border-radius:4px;color:#74181B;text-decoration:none;font-weight:600}
+.ocoa-kibay-links a:first-child{background:#74181B;color:#fff}
+.ocoa-kibay-links a:hover,.ocoa-kibay-links a:focus-visible{opacity:.88}
+a.ocoa-kibay-foot{color:inherit;text-decoration:underline}

@@ -8,6 +8,7 @@
 //  (2) Injects the chat widget (CSS+JS) into HTML pages, except /admin. Asset-only, no mirror edits.
 //  (3) Language: every page knows the visitor's language (ES/EN) and keeps it (see applyLanguage).
 import { ES, EN, attrEs, ES_TO_EN, EN_TO_ES } from "./_lib/i18n-shop.js";
+import { kibayFooter, kibaySection, ORG_BRAND_LD } from "./_lib/kibay-links.js";
 
 const ENGLISH_COUNTRIES = new Set(["US", "CA", "GB", "AU", "NZ", "IE"]);
 const GEO_COOKIE = "ocoa_geo_redirected";
@@ -121,7 +122,7 @@ async function finalize(context, url) {
 
   if (ct.includes("text/html") && !url.pathname.startsWith("/admin")) {
     res = new HTMLRewriter()
-      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css?v=5"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
+      .on("head", { element(e) { e.append('<link rel="stylesheet" href="/assets/chat.css?v=6"><link rel="stylesheet" href="/assets/elementor-fallback.css">', { html: true }); } })
       .on("body", { element(e) { e.append('<script src="/assets/chat.js?v=5" defer></script><script src="/assets/elementor-fallback.js" defer></script>', { html: true }); } })
       .transform(res);
   }
@@ -137,6 +138,19 @@ async function finalize(context, url) {
         e.replace(`<button type="button" class="ocoa-btn ocoa-btn-primary ocoa-buynow" data-ocoa-buynow>${L.lang === "es" ? "Comprar ahora · pago con tarjeta" : "Buy now · pay by card"}</button>`, { html: true });
       } })
       .transform(res);
+    // Sister site kibay.com.do: one footer line everywhere, a KiBay section on the wine + KiBay pages,
+    // and the KiBay brand on OcoaBay's Organization schema.
+    const KIBAY_PAGES = ["/vino/", "/wine/", "/product/kibay/"];
+    let footDone = false;
+    let kr = new HTMLRewriter()
+      .on("head", { element(e) { e.append(ORG_BRAND_LD, { html: true }); } })
+      .on('[data-elementor-type="footer"] .elementor-widget-container, [data-elementor-type="footer"] p', { text(t) {
+        if (!footDone && t.text.includes("© Copyright Ocoabay")) { footDone = true; t.replace(t.text.replace("© Copyright Ocoabay", "© Copyright Ocoabay" + kibayFooter(L.lang)), { html: true }); }
+      } });
+    if (KIBAY_PAGES.includes(url.pathname.replace(/index\.html$/, ""))) {
+      kr = kr.on('[data-elementor-type="footer"]', { element(e) { e.before(kibaySection(L.lang), { html: true }); } });
+    }
+    res = kr.transform(res);
     res = applyLanguage(res, url, L);
     if (L.remember) {
       const h = new Headers(res.headers);

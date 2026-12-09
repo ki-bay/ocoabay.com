@@ -3,6 +3,7 @@
 // The shell is an existing static page of the same language (its "wp-page" content block is
 // replaced); title, meta, canonical, Open Graph, hreflang and schema are rewritten per article.
 // Drafts can be previewed with ?preview=<previewToken(slug)> (admin-only HMAC, noindex).
+import { kibayBlogNote } from "./kibay-links.js";
 import { neon } from "@neondatabase/serverless";
 
 const SITE = "https://ocoabay.com";
@@ -145,7 +146,7 @@ export async function blogArticle(context, lang, slug) {
     `<header><time class="ob-eyebrow" datetime="${new Date(when).toISOString()}">${esc(fmtDate(when, lang))}</time>` +
     `<h1>${esc(a.title)}</h1>${a.excerpt ? `<p class="ob-lede">${esc(a.excerpt)}</p>` : ""}</header>` +
     (a.hero_image ? `<figure class="ob-hero"><img src="${esc(a.hero_image)}" alt="${esc(a.title)}" width="1600" height="1000"></figure>` : "") +
-    `<div class="ob-body">${a.body_html}</div>${imgs ? `<div class="ob-gallery">${imgs}</div>` : ""}` +
+    `<div class="ob-body">${a.body_html}${/kibay/i.test(a.body_html || "") ? kibayBlogNote(lang) : ""}</div>${imgs ? `<div class="ob-gallery">${imgs}</div>` : ""}` +
     cta(lang) +
     (o ? `<p class="ob-lang"><a href="${L[otherLang].base}${esc(o.slug)}/" hreflang="${otherLang}">${t.other}</a></p>` : "") +
     `</article>` +
