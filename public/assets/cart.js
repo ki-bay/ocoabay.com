@@ -14,7 +14,7 @@
       payHint: "Enter your details, then pay securely by card (Stripe).", processing: "Processing…", paymentFailed: "Payment failed.",
       needName: "Please enter your name.", needEmail: "Please enter a valid email.", needPhone: "Please enter your phone / WhatsApp number so we can coordinate delivery.", placing: "Placing order…", orderFail: "Could not place order.",
       network: "Network error.", noOrder: "No order specified.", notFound: "Order not found.", thanks: "Thank you, {name}!",
-      received: "Order {id} received. A confirmation was sent to {email}.", continueShop: "Continue shopping", remove: "Remove" },
+      received: "Order {id} received. A confirmation was sent to {email}.", continueShop: "Continue shopping", remove: "Remove", buying: "Going to checkout…" },
     es: { yourCart: "Tu carrito", close: "Cerrar", loading: "Cargando…", empty: "Tu carrito está vacío.", emptyPage: "Tu carrito está vacío.",
       returnShop: "Volver a la tienda", subtotal: "Subtotal", viewCart: "Ver carrito", checkout: "Finalizar compra", addFail: "No se pudo añadir al carrito",
       discount: "Descuento", shipping: "Envío", free: "Gratis", tax: "Impuesto (ITBIS)", total: "Total", outStock: "Agotado", onlyLeft: "Solo quedan {n}",
@@ -23,7 +23,7 @@
       payHint: "Ingresa tus datos y luego paga de forma segura con tarjeta (Stripe).", processing: "Procesando…", paymentFailed: "El pago no se completó.",
       needName: "Por favor escribe tu nombre.", needEmail: "Por favor escribe un correo válido.", needPhone: "Por favor escribe tu teléfono / WhatsApp para coordinar la entrega.", placing: "Realizando pedido…", orderFail: "No se pudo realizar el pedido.",
       network: "Error de conexión.", noOrder: "No se indicó ningún pedido.", notFound: "Pedido no encontrado.", thanks: "¡Gracias, {name}!",
-      received: "Recibimos tu pedido {id}. Enviamos la confirmación a {email}.", continueShop: "Seguir comprando", remove: "Quitar" },
+      received: "Recibimos tu pedido {id}. Enviamos la confirmación a {email}.", continueShop: "Seguir comprando", remove: "Quitar", buying: "Yendo al pago…" },
   }[LANG];
   var tt = function (k, v) { return String(T[k]).replace(/\{(\w+)\}/g, function (_, n) { return v && v[n] != null ? v[n] : ""; }); };
   var money = function (c, cur) { return new Intl.NumberFormat(LANG === "es" ? "es-DO" : "en-US", { style: "currency", currency: cur || "USD" }).format((c || 0) / 100); };
@@ -96,9 +96,39 @@
       }).catch(function () { add.classList.remove("loading"); toast(T.addFail); });
       return;
     }
+    var buy = e.target.closest("[data-ocoa-buynow]");
+    if (buy) { e.preventDefault(); var pf = document.querySelector("form.cart"); if (pf) addFromForm(pf, buy); return; }
     var basket = e.target.closest(".xoo-wsc-basket, [data-ocoa-cart-link]");
     if (basket) { e.preventDefault(); openDrawer(); }
   });
+
+  // Product pages still carry WooCommerce's <form class="cart"> (quantity + "Add to cart" submit button):
+  // handle it here — submitting it used to post to the old WordPress and nothing was added.
+  function addFromForm(form, buyBtn) {
+    var b = form.querySelector('[name="add-to-cart"]'), pid = b ? parseInt(b.value, 10) : NaN;
+    if (!pid) return;
+    var q = parseInt((form.querySelector('input[name="quantity"]') || {}).value, 10) || 1;
+    var btn = buyBtn || b; btn.classList.add("loading"); btn.disabled = true;
+    if (buyBtn) buyBtn.textContent = T.buying;
+    api("/api/cart", { action: "add", product_id: pid, qty: q }).then(function (c) {
+      setBadge(c.count);
+      if (window.fbq) fbq("track", "AddToCart", { content_ids: [String(pid)], content_type: "product", currency: c.currency || "USD", value: (c.total_cents || 0) / 100 });
+      if (buyBtn) { location.href = "/checkout/"; return; }
+      btn.classList.remove("loading"); btn.disabled = false; openDrawer();
+    }).catch(function () { btn.classList.remove("loading"); btn.disabled = false; toast(T.addFail); });
+  }
+  // Capture phase on window, and stop the event there: the old WooCommerce/Elementor scripts still on these
+  // pages react to this button too and reload the page, which killed our add-to-cart request mid-flight.
+  window.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("form.cart .single_add_to_cart_button, form.cart [name='add-to-cart']") : null;
+    if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); addFromForm(b.closest("form.cart"), null);
+  }, true);
+  window.addEventListener("submit", function (e) {
+    var form = e.target && e.target.closest ? e.target.closest("form.cart") : null;
+    if (!form) return;
+    e.preventDefault(); e.stopImmediatePropagation(); addFromForm(form, null);
+  }, true);
 
   // ---------- totals block ----------
   function totalsHTML(c) {

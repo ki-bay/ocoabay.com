@@ -38,7 +38,7 @@ export async function onRequest(context) {
     if (payFail) anomalies.push(`${payFail} failed payment(s) in 24h`);
     if (balanceToday) anomalies.push(`${balanceToday} booking(s) today still owe a balance`);
 
-    const to = env.OPS_EMAIL || env.CS_EMAIL || "CS@ocoabay.com";
+    const to = env.OPS_EMAIL || "info@ocoabay.com";
     const row = (a, b) => `<tr><td>${a}</td><td align="right">${b}</td></tr>`;
     const html = `<div style="font-family:Georgia,serif;max-width:640px;color:#2b1a12">
       <h3 style="color:#74181B">OcoaBay — Operations report (last 24h)</h3>

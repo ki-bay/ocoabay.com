@@ -1,5 +1,5 @@
 // Customer-service digest. Call on a schedule with: Authorization: Bearer <ADMIN_TOKEN>.
-// Emails the transcript of every conversation idle for 2 h with customer messages not yet emailed
+// Emails the transcript of every conversation idle for 20 min with customer messages not yet emailed
 // (To cs@ / CC info@, bilingual; a follow-up has only the new messages), then closes it. Handoffs are emailed instantly
 // elsewhere; this guarantees EVERY conversation reaches customer service, automated.
 import { neon } from "@neondatabase/serverless";
@@ -15,12 +15,12 @@ export async function onRequest(context) {
     const sql = neon(env.DATABASE_URL);
     await sql`alter table conversations add column if not exists transcript_sent_at timestamptz`;
 
-    // Idle 2 h with customer messages not yet emailed (first transcript or a follow-up), last 7 days.
+    // Idle 20 min with customer messages not yet emailed (first transcript or a follow-up), last 7 days.
     const idle = await sql`select id, channel, external_id from conversations
-      where updated_at < now() - interval '2 hours' and updated_at > now() - interval '7 days'
+      where updated_at < now() - interval '20 minutes' and updated_at > now() - interval '7 days'
         and exists (select 1 from messages m where m.conversation_id = conversations.id and m.role = 'user'
                     and m.at > coalesce(conversations.transcript_sent_at, 'epoch'))
-      order by updated_at limit 10`;   // 10 per run (every 30 min): ~3 subrequests each
+      order by updated_at limit 10`;   // 10 per run (every 10 min): ~3 subrequests each
     let sent = 0;
     for (const c of idle) {
       try { await emailTranscript(env, sql, c.id, c.channel, c.external_id, "digest"); sent++; } catch (_) {}

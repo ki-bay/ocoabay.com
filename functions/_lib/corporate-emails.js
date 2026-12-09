@@ -8,7 +8,7 @@ const FONT = "Barlow,'Helvetica Neue',Helvetica,Arial,sans-serif";
 const photo = (id, w = 1200) => `${SITE}/blog-img/${id}.jpg?w=${w}`;
 const GIFTBOX = "1SsuRg_t1Y7KZ6NaXWzhIYlwomQqoNgdh"; // OcoaBay gift bag with French Colombard, KiBay and Rosé under the vine pergola (1552×2028, shown uncropped)
 const PH = { can: "1bZdWOs04zx2XMZo2ee_Ni--C477Na0cu", toast: "1m9d572JqSdxjhhIc37PghNt0hmJCggOq", friends: "1U9SyoipMXTUhVs-nkCMA1frg0NKP3-o7", colombard: "1uMxc64Tl5Q5U639IhuaiSzlmwgzkeF4A" };
-const WINES = [["KiBay", "Mango y chinola", "/wp-content/uploads/2026/01/Kibay.webp"], ["French Colombard", "Blanco fresco", "/wp-content/uploads/2026/01/French-Colombard.webp"], ["Rosé OcoaBay", "Elegante y fresco", "/wp-content/uploads/2026/01/Wine-Rose-02.webp"]];
+const WINES = [["KiBay", "Mango y chinola", "/wp-content/uploads/2026/01/Kibay-v2.webp"], ["French Colombard", "Blanco fresco", "/wp-content/uploads/2026/01/French-Colombard-v2.webp"], ["Rosé OcoaBay", "Elegante y fresco", "/wp-content/uploads/2026/01/Wine-Rose-02-v2.webp"]];
 
 const EMAILS = {
   1: {

@@ -74,6 +74,12 @@ function applyLanguage(res, url, { lang, shared }) {
     } });
   if (shared) {
     // The shop pages are built with the English header: on Spanish show the US flag (switch to English).
+    // /products/ category tiles have the words baked into the picture: Spanish versions ("Servicios", "Productos").
+    if (es) rw = rw.on('img[src*="4508841795"], img[src*="4508836799"]', { element(e) {
+      const sw = (v) => v.replace(/(4508841795|4508836799)((?:-\d+x\d+)?)\.png/g, "$1-es$2.png");
+      for (const a of ["src", "srcset", "data-src"]) { const v = e.getAttribute(a); if (v) e.setAttribute(a, sw(v)); }
+      e.setAttribute("alt", (e.getAttribute("src") || "").includes("4508841795") ? "Servicios" : "Productos");
+    } });
     if (es) rw = rw.on('img[src$="domflag.webp"]', { element(e) { e.setAttribute("src", "/wp-content/uploads/2025/06/en.webp"); e.removeAttribute("srcset"); e.removeAttribute("sizes"); } });
     rw = rw.onDocument(textSwapper(es ? ES : EN));
     if (es) {
@@ -120,6 +126,17 @@ async function finalize(context, url) {
       .transform(res);
   }
   if (L) {
+    // Payment is card-only via Stripe at checkout: drop the old WooCommerce PayPal button + its scripts/styles
+    // still baked into the static product pages (it showed a "Pay with PayPal" button that led nowhere).
+    const drop = { element(e) { e.remove(); } };
+    res = new HTMLRewriter()
+      .on('script[id^="ppcp"], script[src*="woocommerce-paypal-payments"], link[href*="woocommerce-paypal-payments"]', drop)
+      .on(".ppcp-messages", drop)
+      // ...and put a card "buy now" button (Stripe checkout) where the PayPal button was. cart.js handles it.
+      .on(".ppc-button-wrapper", { element(e) {
+        e.replace(`<button type="button" class="ocoa-btn ocoa-btn-primary ocoa-buynow" data-ocoa-buynow>${L.lang === "es" ? "Comprar ahora · pago con tarjeta" : "Buy now · pay by card"}</button>`, { html: true });
+      } })
+      .transform(res);
     res = applyLanguage(res, url, L);
     if (L.remember) {
       const h = new Headers(res.headers);

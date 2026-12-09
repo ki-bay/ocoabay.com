@@ -19,7 +19,7 @@ const isGoodbye = (text) => {
 //   1. the customer closes it: "no"/"gracias" to the bot's "¿algo más?", or a short thanks/goodbye;
 //   2. a booking matching the customer is confirmed (transcriptsForCustomer, from the booking alert);
 //   3. the bot hands over to a human (escalate_to_human);
-//   4. 2 hours without new messages (cs-digest cron).
+//   4. 20 minutes without new messages (cs-digest cron).
 // Each sends one transcript To cs@ / CC info@. If the customer writes again afterwards, the next
 // transcript is a follow-up with only the new messages.
 export function closesConversation(userText, lastBotMessage) {
@@ -117,7 +117,7 @@ const OUTCOME = {
   closed: ["✅", "Finished", "Conversación finalizada"],
   booked: ["✅", "Booked", "Reservó"],
   handoff: ["⚠️", "Needs a human", "Requiere atención humana"],
-  digest: ["💬", "No reply for 2 h", "Sin respuesta en 2 h"],
+  digest: ["💬", "No reply for 20 min", "Sin respuesta en 20 min"],
 };
 const CHANNEL = { whatsapp: "WhatsApp", instagram: "Instagram", web: "Web chat", email: "Email", messenger: "Messenger" };
 

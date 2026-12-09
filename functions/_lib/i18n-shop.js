@@ -14,7 +14,6 @@ export const ES = {
     "Disfrute de vinos tropicales sostenibles, impresionantes vistas de la bahía y una vida de lujo en medio de la belleza natural, ya sea para una escapada o una residencia inolvidable.",
   "SIGN UP TO OUR NEWSLETTER": "SUSCRÍBETE A NUESTRO BOLETÍN INFORMATIVO", "Submit": "Suscribirse",
   "Privacy Policy": "Política de privacidad", "Terms of Use": "Términos de uso",
-  "© Copyright Ocoabay –": "© Copyright Ocoabay –", "Powered by DuoS Global": "Desarrollado por DuoS Global",
   "Llamadas · Calls": "Llamadas", "WhatsApp (solo mensajes · messages only)": "WhatsApp (solo mensajes)",
   "(llamadas / calls) or WhatsApp": "(llamadas) o WhatsApp",
   "SIP AND SEA - OcoaBay is Now Open on Fridays! Only by paid reservation. For more information, click on the link.":

@@ -135,3 +135,8 @@ a.ocoa-btn-primary:hover, button.ocoa-btn-primary:hover { background: #5a1316 !i
 .ocoa-cart-table td.ocoa-ci { display: flex; align-items: center; gap: 12px; }
 .ocoa-cart-table td.ocoa-ci img { flex: none; }
 .ocoa-cart-table td.ocoa-ci span { position: static !important; }
+
+/* "Buy now · pay by card" on product pages (replaces the old PayPal button) */
+.ocoa-buynow { display: block; width: 100%; max-width: 340px; margin-top: 12px; border: 0 !important; cursor: pointer; font: inherit;
+  padding: 14px 22px !important; font-size: 14px !important; letter-spacing: .05em; text-transform: uppercase; border-radius: 6px !important; }
+.ocoa-buynow:disabled { opacity: .7; cursor: wait; }
