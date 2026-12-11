@@ -27,11 +27,22 @@ export async function onRequestGet({ request, env }) {
       ch.forEach((c) => { clubMap[new Date(c.d).toISOString().slice(0, 10)] = Math.max(0, c.capacity - c.booked - c.held); });
     }
 
+    // Wine Tour + Full Experience share the electric carts: seats left per start time across both.
+    let poolMap = null;
+    const pool = svc.config && svc.config.cart_pool ? parseInt(svc.config.cart_pool, 10) : 0;
+    if (pool) {
+      const ps = await sql`select p.starts_at, sum(p.booked + p.held)::int used from availability_slots p
+        join services s on s.id = p.service_id where s.config ? 'cart_pool' and p.starts_at > now() group by p.starts_at`;
+      poolMap = {};
+      ps.forEach((x) => { poolMap[new Date(x.starts_at).toISOString()] = Math.max(0, pool - x.used); });
+    }
+
     const from = u.searchParams.get("from"), to = u.searchParams.get("to");
     const slots = rows
       .map((r) => {
         const iso = new Date(r.starts_at).toISOString();
         let remaining = Math.max(0, r.capacity - r.booked - r.held);
+        if (poolMap && poolMap[iso] != null) remaining = Math.min(remaining, poolMap[iso]);
         if (clubMap) { const cr = clubMap[iso.slice(0, 10)]; if (cr != null) remaining = Math.min(remaining, cr); }
         return { slot_id: r.id, starts_at: iso, ends_at: r.ends_at ? new Date(r.ends_at).toISOString() : null, label: r.label, capacity: r.capacity, remaining };
       })

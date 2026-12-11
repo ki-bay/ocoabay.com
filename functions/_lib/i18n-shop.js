@@ -137,7 +137,7 @@ export const ES = {
   "through the estate.": "por la finca.", "to the vineyards and winery.": "a los viñedos y la bodega.",
   "Tasting of OcoaWines and other organic products from the project.": "Cata de OcoaWines y otros productos orgánicos del proyecto.",
   "Duration of the Tour and Tasting: 90 minutes.": "Duración del tour y la cata: 90 minutos.", ": 90 minutes": ": 90 minutos",
-  ": 10:30 a.m., 2:00 p.m., and 4:00 p.m.": ": 10:30 a. m., 2:00 p. m. y 4:00 p. m.",
+  ": 10:30 a.m., 1:30 p.m., and 4:00 p.m.": ": 10:30 a. m., 1:30 p. m. y 4:00 p. m.",
   ": A guided tasting of our tropical OcoaWines varieties, paired with local cheeses, artisanal jams, and focaccia.":
     ": Cata guiada de nuestras variedades tropicales OcoaWines, con quesos locales, mermeladas artesanales y focaccia.",
   ": Start your visit with a complimentary welcome toast.": ": Comienza tu visita con un brindis de bienvenida de cortesía.",
@@ -169,6 +169,9 @@ export const ES = {
   "Continue Shopping": "Seguir comprando", "Return to Shop": "Volver a la tienda",
   "Checkout": "Finalizar compra", "Checkout – OcoaBay": "Finalizar compra – OcoaBay", "Contact & shipping": "Contacto y envío",
   "Delivery or pickup *": "Envío o recogida *", "Home delivery": "Envío a domicilio",
+  "Home delivery · US$5 in the Distrito Nacional": "Envío a domicilio · US$5 en el Distrito Nacional",
+  "The US$5 delivery fee covers the Distrito Nacional (Santo Domingo) only.": "El envío de US$5 aplica solo dentro del Distrito Nacional (Santo Domingo).",
+  "Other provinces have an additional cost (sent by Metro Pac or bus); we'll confirm it with you before shipping.": "Para otras provincias hay un costo adicional (envío por Metro Pac o guagua) que te confirmaremos antes de enviar.",
   "Pickup in Santo Domingo (Evaristo Morales) · free": "Recoger en Santo Domingo (Evaristo Morales) · gratis",
   "Pickup at the OcoaBay winery · free": "Recoger en la bodega OcoaBay · gratis",
   "Contact: Wilkin, +1 (829) 295-7513": "Contacto: Wilkin, +1 (829) 295-7513",

@@ -144,14 +144,20 @@ export async function emailTranscript(env, sql, convId, channel, externalId, rea
     `<p style="margin:6px 0"><small style="color:#999">${fmt(m.at)}</small> <strong>${m.role === "user" ? "Customer / Cliente" : (m.role === "assistant" ? "Assistant / Asistente" : m.role)}:</strong> ${esc(m.content)}</p>`).join("");
   const [icon, en, es] = OUTCOME[reason] || ["💬", "Transcript", "Transcripción"];
   const ch = CHANNEL[channel] || channel;
-  const name = c.name || c.channel_name;
+  let name = c.name || c.channel_name;
+  // Instagram DMs: staff need the person's name / @username to find them, not just the numeric id.
+  if (!name && channel === "instagram" && externalId) {
+    name = await igFetchName(env, externalId);
+    if (name) { try { await sql`insert into customers (email, name) values (${"instagram:" + externalId}, ${name}) on conflict (email) do update set name = excluded.name`; } catch (_) {} }
+  }
   const waNumber = channel === "whatsapp" && externalId ? String(externalId).replace(/\D/g, "") : "";
   const contact = [
     name && `<strong>${esc(name)}</strong>`,
     waNumber && `<a href="https://wa.me/${waNumber}">+${waNumber}</a> (WhatsApp)`,
     c.phone && !waNumber && esc(c.phone),
     c.email && !c.email.includes(":") && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`,
-    channel === "instagram" && "Instagram DM",
+    channel === "instagram" && (name && name.includes("@") ? `<a href="https://instagram.com/${esc(name.replace(/^.*@/, "").replace(/\)$/, ""))}">Instagram DM</a>` : "Instagram DM"),
+    channel === "instagram" && !name && externalId && `IG id ${esc(externalId)}`,
   ].filter(Boolean).join(" · ") || "web visitor";
   const followUp = since ? " (follow-up)" : "";
   // Photo-session chats also go to the official photographer (Babula Shots RD), who sends those quotes.
@@ -208,13 +214,32 @@ export async function waSend(env, to, text) {
 // the event itself — without this, every IG conversation would show up in admin under just their
 // raw scoped ID instead of a real name. Best-effort: some accounts/permission levels restrict this
 // lookup, so a failure here just means no name, never a broken conversation.
-export async function igFetchName(env, senderId) {
-  if (!env.INSTAGRAM_TOKEN) return null;
+// The IG User Profile API wants the Page access token (the system-user token is refused), and
+// returns name and/or username: we keep "Name (@username)" so staff can find the person in Instagram.
+export async function igProfile(env, senderId) {
+  if (!env.INSTAGRAM_TOKEN) return { error: "no INSTAGRAM_TOKEN" };
+  const tokens = [];
   try {
-    const r = await fetch(`https://graph.facebook.com/v21.0/${senderId}?fields=name&access_token=${env.INSTAGRAM_TOKEN}`);
-    const j = await r.json();
-    return (j && j.name) || null;
-  } catch (_) { return null; }
+    if (env.PAGE_ID) {
+      const p = await (await fetch(`https://graph.facebook.com/v21.0/${env.PAGE_ID}?fields=access_token&access_token=${env.INSTAGRAM_TOKEN}`)).json();
+      if (p && p.access_token) tokens.push(p.access_token);
+    }
+  } catch (_) {}
+  tokens.push(env.INSTAGRAM_TOKEN);
+  let last = null;
+  for (const t of tokens) {
+    try {
+      const j = await (await fetch(`https://graph.facebook.com/v21.0/${senderId}?fields=name,username`, { headers: { Authorization: `Bearer ${t}` } })).json();
+      if (j && (j.name || j.username)) return { name: j.name || null, username: j.username || null };
+      last = j && j.error ? j.error.message : "empty";
+    } catch (e) { last = e.message; }
+  }
+  return { error: last };
+}
+export async function igFetchName(env, senderId) {
+  const p = await igProfile(env, senderId);
+  if (!p || p.error) return null;
+  return p.name && p.username ? `${p.name} (@${p.username})` : p.name || "@" + p.username;
 }
 // Sending must go through the connected Facebook Page (POST /{PAGE_ID}/messages with a Page
 // access token) — POST /{IG_ACCOUNT_ID}/messages fails with "(#3) Application does not have the

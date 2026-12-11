@@ -107,7 +107,8 @@ export async function sendStaffOrderAlert(env, { orderId, email, name, priced, p
   const { PICKUP } = await import("./fulfillment.js");
   const sh = shipping || {}, P = PICKUP[sh.method] && PICKUP[sh.method].en;
   const how = P ? `<p><strong>🛍️ ${P.label}</strong> — ${P.where}</p>`
-    : `<p><strong>🚚 Delivery</strong>${[sh.address, sh.city, sh.country].filter(Boolean).length ? " — " + [sh.address, sh.city, sh.country].filter(Boolean).join(", ") : ""}</p>`;
+    : `<p><strong>🚚 Delivery</strong>${[sh.address, sh.city, sh.country].filter(Boolean).length ? " — " + [sh.address, sh.city, sh.country].filter(Boolean).join(", ") : ""}</p>` +
+      `<p style="font-size:13px">US$5 covers the Distrito Nacional only. If the address is in another province, confirm the extra Metro Pac / bus cost with the customer before shipping.</p>`;
   const body = `<p>${paid ? "Payment received — ready to fulfill." : "Order placed — no online payment yet, needs manual follow-up."}</p>${how}
     <table style="width:100%;border-collapse:collapse">${rows}
       <tr><td><strong>Total</strong></td><td align="right"><strong>${money(priced.total_cents, priced.currency)}</strong></td></tr>
@@ -135,7 +136,8 @@ export async function sendOrderEmail(env, { orderId, email, name, priced, paid =
   const shipBlock = P
     ? `<p style="margin-top:16px"><strong>${es ? "Recogida" : "Pickup"}: ${P.label}</strong><br>${P.where}<br>${P.contact}<br>${es ? "Te avisaremos cuando tu pedido esté listo para recoger. Trae tu número de pedido." : "We'll let you know when your order is ready for pickup. Bring your order number."}</p>`
     : shipLines.length
-    ? `<p style="margin-top:16px"><strong>${es ? "Enviar a" : "Shipping to"}:</strong><br>${shipLines.join("<br>")}</p>`
+    ? `<p style="margin-top:16px"><strong>${es ? "Enviar a" : "Shipping to"}:</strong><br>${shipLines.join("<br>")}</p>` +
+      `<p style="font-size:13px;color:${BRAND.muted}">${es ? "El envío de US$5 aplica dentro del Distrito Nacional. Para otras provincias hay un costo adicional (Metro Pac o guagua) que te confirmaremos antes de enviar." : "The US$5 delivery fee covers the Distrito Nacional. Other provinces have an additional cost (Metro Pac or bus) that we'll confirm with you before shipping."}</p>`
     : "";
   const notesBlock = s.notes ? `<p style="margin-top:10px"><strong>${es ? "Notas" : "Notes"}:</strong> ${s.notes}</p>` : "";
   const html = layout(es ? `¡Gracias, ${name}!` : `Thank you, ${name}!`, `
@@ -191,10 +193,10 @@ export async function sendWelcomeEmail(env, { email, name }) {
 // sample dishes with the real seasonal menu provided by OcoaBay.
 const FULL_EXPERIENCE_MENU = {
   en: ["<strong>Starter:</strong> Farm garden salad with house vinaigrette",
-       "<strong>Main:</strong> Wood-oven chef's selection (meat / fish / vegetarian)",
+       "<strong>Main:</strong> Wood-oven chef's selection (meat or fish)",
        "<strong>Dessert:</strong> Organic dessert of the day"],
   es: ["<strong>Entrada:</strong> Ensalada de la huerta con vinagreta de la casa",
-       "<strong>Plato fuerte:</strong> Selección del chef al horno de leña (carne / pescado / vegetariano)",
+       "<strong>Plato fuerte:</strong> Selección del chef al horno de leña (carne o pescado)",
        "<strong>Postre:</strong> Postre orgánico del día"],
 };
 

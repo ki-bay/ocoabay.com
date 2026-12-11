@@ -73,6 +73,11 @@ export async function onRequestGet(context) {
       const pk = env.STRIPE_PUBLISHABLE_KEY || "";
       return json({ ok: true, stripe_mode: { secret: (env.STRIPE_SECRET_KEY || "").startsWith("sk_live") || (env.STRIPE_SECRET_KEY || "").startsWith("rk_live") ? "live" : "test", publishable: pk.startsWith("pk_live") ? "live" : "test" }, failures: out });
     }
+    // Instagram profile lookup check: ?view=ig-profile&id=<IGSID> -> { name, username } or the Graph error.
+    if (view === "ig-profile") {
+      const { igProfile } = await import("../_lib/channels.js");
+      return json(await igProfile(env, new URL(request.url).searchParams.get("id") || ""));
+    }
     // Brevo plan and remaining credits (sizes the campaign batches) — never returns the key.
     if (view === "brevo") {
       const r = await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": env.BREVO_API_KEY || "", Accept: "application/json" } });

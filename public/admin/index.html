@@ -617,12 +617,11 @@ function exportCsv(type){
 }
 // ---- CS-agent booking tool ----
 var CS={byDate:{}};
-var CS_DIET=['No restrictions','Vegetarian','Vegan','Gluten-free','Other'];
 var CS_OCC=['—','Birthday','Anniversary','Honeymoon','Corporate','Other'];
 var CS_FIELDS={
-  'wine-tour':[['tour_language',['English','Spanish']],['dietary',CS_DIET],['occasion',CS_OCC]],
-  'full-experience':[['tour_language',['English','Spanish']],['dietary',CS_DIET],['occasion',CS_OCC]],
-  'club-house':[['arrival_time',['11:00','12:00','13:00','14:00','15:00','16:00','17:00']],['seating',['No preference','Indoor','Outdoor','Poolside']],['dietary',CS_DIET],['occasion',CS_OCC]]
+  'wine-tour':[['tour_language',['English','Spanish']],['occasion',CS_OCC]],
+  'full-experience':[['tour_language',['English','Spanish']],['occasion',CS_OCC]],
+  'club-house':[['arrival_time',['11:00','12:00','13:00','14:00','15:00','16:00','17:00']],['occasion',CS_OCC]]
 };
 function csInit(){
   fetch('/api/admin?view=availability',{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
@@ -649,7 +648,7 @@ function csFields(){
   var svc=document.getElementById('cs-svc').value; var qty=parseInt(document.getElementById('cs-qty').value,10)||1;
   var defs=CS_FIELDS[svc]||[]; var h='<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
   defs.forEach(function(d){h+='<label>'+d[0].replace('_',' ')+'<br><select class="cs-detail" data-name="'+d[0]+'" style="width:100%">'+d[1].map(function(o){return '<option value="'+(o==='—'?'':o)+'">'+o+'</option>'}).join('')+'</select></label>';});
-  if(svc==='full-experience'){for(var i=1;i<=qty;i++){h+='<label>Main course — guest '+i+'<br><select class="cs-detail" data-name="main_guest_'+i+'" style="width:100%"><option>Meat</option><option>Fish</option><option>Vegetarian</option></select></label>';}}
+  if(svc==='full-experience'){for(var i=1;i<=qty;i++){h+='<label>Main course — guest '+i+'<br><select class="cs-detail" data-name="main_guest_'+i+'" style="width:100%"><option>Meat</option><option>Fish</option></select></label>';}}
   h+='</div><label>Special requests / allergies<br><textarea class="cs-detail" data-name="requests" rows="2" style="width:100%"></textarea></label>';
   document.getElementById('cs-fields').innerHTML=h;
 }

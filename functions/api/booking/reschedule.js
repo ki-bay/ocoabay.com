@@ -22,10 +22,13 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: false, error: `Reschedule is only allowed more than ${r.cutoff_h || 72}h before your reservation.` }, 409);
 
     const qty = r.party_size || 1;
-    const moved = await sql`update availability_slots set booked = booked + ${qty}
-      where id = ${b.new_slot_id} and service_id = ${r.service_id} and status = 'open'
-        and starts_at > now() and booked + held + ${qty} <= capacity
-      returning starts_at`;
+    const moved = await sql`update availability_slots a set booked = a.booked + ${qty}
+      from services s
+      where a.id = ${b.new_slot_id} and a.service_id = ${r.service_id} and s.id = a.service_id and a.status = 'open'
+        and a.starts_at > now() and a.booked + a.held + ${qty} <= a.capacity
+        and (not (s.config ? 'cart_pool') or (select coalesce(sum(p.booked + p.held), 0) from availability_slots p join services ps on ps.id = p.service_id
+          where p.starts_at = a.starts_at and ps.config ? 'cart_pool') + ${qty} <= (s.config->>'cart_pool')::int)
+      returning a.starts_at`;
     if (!moved.length) return json({ ok: false, error: "New slot unavailable for your party size" }, 409);
     const newStart = moved[0].starts_at;
 

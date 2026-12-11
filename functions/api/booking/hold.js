@@ -17,6 +17,9 @@ export async function onRequestPost({ request, env }) {
       where a.id = ${body.slot_id} and s.id = a.service_id and a.status = 'open'
         and a.starts_at > now() + make_interval(mins => coalesce((s.capacity_rules->>'lead_time_min')::int, 0))
         and a.booked + a.held + ${qty} <= a.capacity
+        -- Wine Tour + Full Experience at the same time share the electric carts (config.cart_pool seats in total)
+        and (not (s.config ? 'cart_pool') or (select coalesce(sum(p.booked + p.held), 0) from availability_slots p join services ps on ps.id = p.service_id
+          where p.starts_at = a.starts_at and ps.config ? 'cart_pool') + ${qty} <= (s.config->>'cart_pool')::int)
       returning a.id, a.starts_at, a.label, (s.config->>'uses_clubhouse')::boolean uses_ch`;
     if (!upd.length) return json({ ok: false, error: "Slot unavailable for that party size or too close to start time" }, 409);
 

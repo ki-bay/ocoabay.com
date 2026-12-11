@@ -58,22 +58,22 @@
 
   // ---- service-specific detail fields (bilingual, dropdowns) ----
   var OPT = function (v, en, es) { return { v: v, en: en, es: es }; };
-  var DIET = [OPT("", "No restrictions", "Sin restricciones"), OPT("Vegetarian", "Vegetarian", "Vegetariano"), OPT("Vegan", "Vegan", "Vegano"), OPT("Gluten-free", "Gluten-free", "Sin gluten"), OPT("Other", "Other (note below)", "Otro (indicar abajo)")];
   var OCCASION = [OPT("", "—", "—"), OPT("Birthday", "Birthday", "Cumpleaños"), OPT("Anniversary", "Anniversary", "Aniversario"), OPT("Honeymoon", "Honeymoon", "Luna de miel"), OPT("Corporate", "Corporate / group", "Corporativo / grupo"), OPT("Other", "Other", "Otro")];
   var TLANG = [OPT("English", "English", "Inglés"), OPT("Spanish", "Spanish", "Español")];
-  var SEATING = [OPT("", "No preference", "Sin preferencia"), OPT("Indoor", "Indoor", "Interior"), OPT("Outdoor", "Outdoor / terrace", "Exterior / terraza"), OPT("Poolside", "Poolside", "Junto a la piscina")];
   var ARRIVAL = ["11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"].map(function (h) { return OPT(h, h, h); });
-  var MAINS = [OPT("Meat", "Meat", "Carne"), OPT("Fish", "Fish", "Pescado"), OPT("Vegetarian", "Vegetarian", "Vegetariano")];
+  // OcoaBay has no vegetarian, vegan or gluten-free menu, and tables / pool loungers are not assigned in advance
+  // (staff seat guests as they arrive): so no diet or seating choices here, only an allergies note.
+  var MAINS = [OPT("Meat", "Meat", "Carne"), OPT("Fish", "Fish", "Pescado")];
   var L = function (o) { return lang === "es" ? o.es : o.en; };
   var FL = { tour_language: { en: "Tour language", es: "Idioma del tour" }, dietary: { en: "Dietary needs", es: "Necesidades dietéticas" },
-    occasion: { en: "Special occasion", es: "Ocasión especial" }, requests: { en: "Special requests / allergies", es: "Solicitudes especiales / alergias" },
-    seating: { en: "Seating preference", es: "Preferencia de mesa" }, arrival_time: { en: "Preferred arrival time", es: "Hora de llegada preferida" },
+    occasion: { en: "Special occasion", es: "Ocasión especial" }, requests: { en: "Allergies / special requests", es: "Alergias / solicitudes especiales" },
+    arrival_time: { en: "Preferred arrival time", es: "Hora de llegada preferida" },
     main: { en: "Main course — guest", es: "Plato fuerte — huésped" } };
   // per-service field list (menu handled specially for full-experience)
   var FIELDS = {
-    "wine-tour": [["tour_language", TLANG], ["dietary", DIET], ["occasion", OCCASION]],
-    "full-experience": [["tour_language", TLANG], ["dietary", DIET], ["occasion", OCCASION]],
-    "club-house": [["arrival_time", ARRIVAL], ["seating", SEATING], ["dietary", DIET], ["occasion", OCCASION]],
+    "wine-tour": [["tour_language", TLANG], ["occasion", OCCASION]],
+    "full-experience": [["tour_language", TLANG], ["occasion", OCCASION]],
+    "club-house": [["arrival_time", ARRIVAL], ["occasion", OCCASION]],
   };
 
   function fieldsHTML() {
@@ -96,7 +96,10 @@
       }
       h += "</div>";
     }
-    h += '<div class="ob-field"><label for="of-requests">' + (lang === "es" ? FL.requests.es : FL.requests.en) + '</label><textarea id="of-requests" class="ob-detail" data-name="requests" rows="2" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-family:inherit"></textarea></div>';
+    h += '<div class="ob-field"><label for="of-requests">' + (lang === "es" ? FL.requests.es : FL.requests.en) + '</label><textarea id="of-requests" class="ob-detail" data-name="requests" rows="2" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-family:inherit"></textarea>' +
+      '<p class="ob-allergy-note" style="margin:6px 0 0;font-size:13px;color:#6b5a4f">' + (lang === "es"
+        ? "No tenemos menú vegetariano ni sin gluten. Si tienes alguna alergia, indícalo y el equipo hará lo posible por ayudarte, aunque no podemos garantizarlo."
+        : "We don't have a vegetarian or gluten-free menu. If you have an allergy, tell us and the team will do its best to help, but we can't guarantee it.") + "</p></div>";
     return h + "</div>";
   }
   function collectDetails() {

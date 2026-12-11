@@ -8,7 +8,7 @@
   var T = {
     en: { yourCart: "Your Cart", close: "Close", loading: "Loading…", empty: "Your cart is empty.", emptyPage: "Your cart is currently empty.",
       returnShop: "Return to shop", subtotal: "Subtotal", viewCart: "View cart", checkout: "Checkout", addFail: "Could not add to cart",
-      discount: "Discount", shipping: "Shipping", free: "Free", tax: "Tax (ITBIS)", total: "Total", outStock: "Out of stock", onlyLeft: "Only {n} left",
+      discount: "Discount", shipping: "Shipping (Distrito Nacional)", free: "Free", tax: "Tax (ITBIS)", total: "Total", outStock: "Out of stock", onlyLeft: "Only {n} left",
       product: "Product", price: "Price", qty: "Qty", coupon: "Coupon code", apply: "Apply", proceed: "Proceed to checkout", couponOk: "Coupon applied",
       payFail: "Card payment couldn't start. Please try again in a moment, or contact us: WhatsApp ", placeOrder: "Place order", payNow: "Pay now",
       payHint: "Enter your details, then pay securely by card (Stripe).", processing: "Processing…", paymentFailed: "Payment failed.",
@@ -17,7 +17,7 @@
       received: "Order {id} received. A confirmation was sent to {email}.", continueShop: "Continue shopping", remove: "Remove", buying: "Going to checkout…" },
     es: { yourCart: "Tu carrito", close: "Cerrar", loading: "Cargando…", empty: "Tu carrito está vacío.", emptyPage: "Tu carrito está vacío.",
       returnShop: "Volver a la tienda", subtotal: "Subtotal", viewCart: "Ver carrito", checkout: "Finalizar compra", addFail: "No se pudo añadir al carrito",
-      discount: "Descuento", shipping: "Envío", free: "Gratis", tax: "Impuesto (ITBIS)", total: "Total", outStock: "Agotado", onlyLeft: "Solo quedan {n}",
+      discount: "Descuento", shipping: "Envío (Distrito Nacional)", free: "Gratis", tax: "Impuesto (ITBIS)", total: "Total", outStock: "Agotado", onlyLeft: "Solo quedan {n}",
       product: "Producto", price: "Precio", qty: "Cant.", coupon: "Código de cupón", apply: "Aplicar", proceed: "Continuar al pago", couponOk: "Cupón aplicado",
       payFail: "No se pudo iniciar el pago con tarjeta. Inténtalo de nuevo en un momento o contáctanos: WhatsApp ", placeOrder: "Realizar pedido", payNow: "Pagar ahora",
       payHint: "Ingresa tus datos y luego paga de forma segura con tarjeta (Stripe).", processing: "Procesando…", paymentFailed: "El pago no se completó.",
