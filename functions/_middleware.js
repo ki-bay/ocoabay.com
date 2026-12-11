@@ -155,8 +155,24 @@ async function finalize(context, url) {
     // and the KiBay brand on OcoaBay's Organization schema.
     const KIBAY_PAGES = ["/vino/", "/wine/", "/product/kibay/"];
     let footDone = false;
+    // hreflang pairs (ES <-> EN pages) so Google indexes each language and serves the right one.
+    let hreflang = "";
+    const pl = pathLang(url.pathname);
+    if (!L.shared && pl) {
+      const other = counterpart(url.pathname, pl);
+      if (other) {
+        const self = url.pathname.replace(/index\.html$/, "");
+        const enP = (pl === "en" ? self : other).replace("/?lang=en", "/"), esP = pl === "es" ? self : other;
+        hreflang = `<link rel="alternate" hreflang="es" href="https://ocoabay.com${esP}"><link rel="alternate" hreflang="en" href="https://ocoabay.com${enP}"><link rel="alternate" hreflang="x-default" href="https://ocoabay.com${enP}">`;
+      }
+    }
+    let hasHreflang = false;   // blog + photo-session pages already print their own
     let kr = new HTMLRewriter()
-      .on("head", { element(e) { e.append(ORG_BRAND_LD, { html: true }); } })
+      .on("link[hreflang]", { element() { hasHreflang = true; } })
+      .on("head", { element(e) {
+        e.append(ORG_BRAND_LD, { html: true });
+        if (hreflang) e.onEndTag((end) => { if (!hasHreflang) end.before(hreflang, { html: true }); });
+      } })
       .on('[data-elementor-type="footer"] .elementor-widget-container, [data-elementor-type="footer"] p', { text(t) {
         if (!footDone && t.text.includes("© Copyright Ocoabay")) { footDone = true; t.replace(t.text.replace("© Copyright Ocoabay", "© Copyright Ocoabay" + kibayFooter(L.lang)), { html: true }); }
       } });
@@ -185,7 +201,10 @@ export async function onRequest(context) {
       return new Response(null, { status: 302, headers: { Location: "/inicio/" + url.search, "Cache-Control": "private, no-store", Vary: "Cookie" } });
     }
     const alreadyDecided = new RegExp(`(^|;\\s*)${GEO_COOKIE}=1(;|$)`).test(cookie);
-    if (!alreadyDecided) {
+    // Search engines and link-preview bots always get the English home at "/" (never a geo redirect),
+    // so Google can index both homes: "/" (EN) and "/inicio/" (ES).
+    const isBot = /bot|crawl|spider|slurp|facebookexternalhit|bingpreview|lighthouse|google-inspectiontool|whatsapp/i.test(request.headers.get("User-Agent") || "");
+    if (!alreadyDecided && !isBot) {
       const country = (request.cf && request.cf.country) || "";
       // This decision is per-visitor (country + cookie) and must never be shared across visitors
       // by an edge/shared cache — explicitly non-cacheable regardless of any zone-level cache rules.
