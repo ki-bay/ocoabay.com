@@ -41,6 +41,13 @@ export async function onRequestPost(context) {
     const country = (body.country || cart?.country || "DO").toUpperCase();
     const priced = await priceCart(sql, items, { couponCode: cart?.coupon_code, country, fulfillment });
     if (!priced.lines.length) return json({ error: "No valid items" }, 400);
+    const soldOut = priced.lines.filter((l) => l.stock_status === "outofstock");
+    if (soldOut.length) {
+      const { productName } = await import("../_lib/i18n-shop.js");
+      const lg = body.lang === "es" ? "es" : "en";
+      const names = soldOut.map((l) => productName(l.name, lg)).join(", ");
+      return json({ error: lg === "es" ? `Agotado: ${names}. Quítalo del carrito para continuar.` : `Sold out: ${names}. Please remove it from your cart to continue.` }, 409);
+    }
 
     const customer = await getSessionCustomer(sql, request);
     const pickup = isPickup(fulfillment);

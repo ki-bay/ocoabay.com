@@ -91,6 +91,7 @@
       var qty = parseInt(add.getAttribute("data-quantity"), 10) || 1;
       add.classList.add("loading");
       api("/api/cart", { action: "add", product_id: pid, qty: qty }).then(function (c) {
+        if (c.error) { add.classList.remove("loading"); toast(c.error); return; }
         add.classList.remove("loading"); add.classList.add("added"); setBadge(c.count); openDrawer();
         if (window.fbq) fbq("track", "AddToCart", { content_ids: [String(pid)], content_type: "product", currency: c.currency || "USD", value: (c.total_cents || 0) / 100 });
       }).catch(function () { add.classList.remove("loading"); toast(T.addFail); });
@@ -111,6 +112,7 @@
     var btn = buyBtn || b; btn.classList.add("loading"); btn.disabled = true;
     if (buyBtn) buyBtn.textContent = T.buying;
     api("/api/cart", { action: "add", product_id: pid, qty: q }).then(function (c) {
+      if (c.error) { btn.classList.remove("loading"); btn.disabled = false; if (buyBtn) buyBtn.textContent = LANG === "es" ? "Agotado" : "Sold out"; toast(c.error); return; }
       setBadge(c.count);
       if (window.fbq) fbq("track", "AddToCart", { content_ids: [String(pid)], content_type: "product", currency: c.currency || "USD", value: (c.total_cents || 0) / 100 });
       if (buyBtn) { location.href = "/checkout/"; return; }

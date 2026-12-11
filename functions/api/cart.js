@@ -54,6 +54,11 @@ export async function onRequestPost(context) {
     const qty = body.qty != null ? parseInt(body.qty, 10) : 1;
 
     if (action === "add" && pid) {
+      const [p] = await sql`select stock_status from products where woo_id = ${pid}`;
+      if (p && p.stock_status === "outofstock") {
+        const es = langFromRequest(request) === "es";
+        return json({ error: es ? "Este producto está agotado por ahora." : "This product is sold out for now.", sold_out: true }, { status: 409 });
+      }
       const ex = items.find((i) => i.product_id === pid);
       if (ex) ex.qty += qty > 0 ? qty : 1; else items.push({ product_id: pid, qty: qty > 0 ? qty : 1 });
     } else if (action === "update" && pid) {

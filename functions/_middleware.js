@@ -9,6 +9,7 @@
 //  (3) Language: every page knows the visitor's language (ES/EN) and keeps it (see applyLanguage).
 import { ES, EN, attrEs, ES_TO_EN, EN_TO_ES } from "./_lib/i18n-shop.js";
 import { kibayFooter, kibaySection, ORG_BRAND_LD } from "./_lib/kibay-links.js";
+import { neon } from "@neondatabase/serverless";
 
 const ENGLISH_COUNTRIES = new Set(["US", "CA", "GB", "AU", "NZ", "IE"]);
 const GEO_COOKIE = "ocoa_geo_redirected";
@@ -130,6 +131,18 @@ async function finalize(context, url) {
     // Payment is card-only via Stripe at checkout: drop the old WooCommerce PayPal button + its scripts/styles
     // still baked into the static product pages (it showed a "Pay with PayPal" button that led nowhere).
     const drop = { element(e) { e.remove(); } };
+    // Sold out (staff toggle in admin > Productos / Stock): no add-to-cart / buy-now on the product page.
+    let soldOut = false;
+    const pm = url.pathname.match(/^\/product\/([^/]+)\/?$/);
+    if (pm && context.env.DATABASE_URL) {
+      try { const [p] = await neon(context.env.DATABASE_URL)`select stock_status from products where slug = ${pm[1]}`; soldOut = !!p && p.stock_status === "outofstock"; } catch (_) {}
+    }
+    const soldOutHtml = `<p class="stock out-of-stock ocoa-soldout">${L.lang === "es" ? "Agotado por ahora · escríbenos por WhatsApp al +1 (809) 866-1007 para saber cuándo vuelve." : "Sold out for now · WhatsApp us at +1 (809) 866-1007 to know when it's back."}</p>`;
+    if (soldOut) res = new HTMLRewriter()
+      .on("form.cart", { element(e) { e.replace(soldOutHtml, { html: true }); } })
+      .on(".ppc-button-wrapper", drop)
+      .on("p.stock.in-stock", drop)
+      .transform(res);
     res = new HTMLRewriter()
       .on('script[id^="ppcp"], script[src*="woocommerce-paypal-payments"], link[href*="woocommerce-paypal-payments"]', drop)
       .on(".ppcp-messages", drop)

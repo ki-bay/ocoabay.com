@@ -73,6 +73,12 @@ export async function onRequestGet(context) {
       const pk = env.STRIPE_PUBLISHABLE_KEY || "";
       return json({ ok: true, stripe_mode: { secret: (env.STRIPE_SECRET_KEY || "").startsWith("sk_live") || (env.STRIPE_SECRET_KEY || "").startsWith("rk_live") ? "live" : "test", publishable: pk.startsWith("pk_live") ? "live" : "test" }, failures: out });
     }
+    // Store products + availability (staff mark items sold out / available from the Products tab).
+    if (view === "products") {
+      const rows = await sql`select woo_id, name, slug, price_cents, currency, stock_status from products
+        where woo_id is not null order by (stock_status = 'outofstock') desc, name`;
+      return json({ ok: true, products: rows });
+    }
     // Instagram profile lookup check: ?view=ig-profile&id=<IGSID> -> { name, username } or the Graph error.
     if (view === "ig-profile") {
       const { igProfile } = await import("../_lib/channels.js");
@@ -288,6 +294,12 @@ export async function onRequestPost(context) {
         return json({ ok: true, refund: refundResult });
       }
       return json({ ok: true });
+    }
+    if (body.action === "stock") {
+      const st = body.in_stock ? "instock" : "outofstock";
+      const r = await sql`update products set stock_status = ${st} where woo_id = ${parseInt(body.woo_id, 10)} returning woo_id, name, stock_status`;
+      if (!r.length) return json({ error: "Product not found" }, 404);
+      return json({ ok: true, product: r[0] });
     }
     if (body.action === "tracking") {
       await sql`update orders set tracking = ${body.tracking || null} where id = ${body.id}`;

@@ -114,6 +114,7 @@ label{font-size:13px;color:var(--muted);font-weight:600}
   <div id="app" style="display:none">
     <div class="tabs">
       <button onclick="show('orders')" id="tab-orders">Shop Orders</button>
+      <button onclick="show('products')" id="tab-products">Productos / Stock</button>
       <button onclick="show('bookings')" id="tab-bookings">Bookings</button>
       <button onclick="show('avail')" id="tab-avail">Availability</button>
       <button onclick="show('convos')" id="tab-convos">Conversations</button>
@@ -187,6 +188,11 @@ label{font-size:13px;color:var(--muted);font-weight:600}
       <div class="card" id="soc-summary" style="margin-bottom:12px">Loading posts…</div>
       <div id="soc-list"></div>
       <p style="color:var(--muted);font-size:13px;margin-top:10px">Daily carousel on Instagram @ocoabayrd + Facebook OcoaBay (weekdays 12:30, weekends/holidays 09:00 DR). Only <b>approved</b> posts are published; a post not approved before its time is skipped. Every Friday 10:00 the approver gets next week's posts by email.</p>
+    </div>
+    <div id="view-products" style="display:none">
+      <div class="card" style="margin-bottom:12px"><strong>Disponibilidad de productos / Product availability</strong>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:13.5px">Marca <b>Agotado</b> cuando un producto se acabe: desaparece la opción de compra en la tienda, no se puede pagar y el asistente deja de ofrecerlo. Vuelve a marcar <b>Disponible</b> cuando llegue. / Mark <b>Sold out</b> when an item runs out; customers can't buy it until you mark it <b>Available</b> again.</p></div>
+      <div class="tablewrap"><table id="products"><thead><tr><th>Producto</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
     <div id="view-system" style="display:none">
       <div class="card" id="sys-health" style="margin-bottom:12px">Loading health…</div>
@@ -357,7 +363,7 @@ function printSlip(id){
   w.document.close();
 }
 function show(v){
-  var views={orders:'view-orders',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export',social:'view-social',system:'view-system'};
+  var views={orders:'view-orders',products:'view-products',bookings:'view-bookings',avail:'view-avail',convos:'view-convos',resv:'view-resv',newbk:'view-newbk',attend:'view-attend',export:'view-export',social:'view-social',system:'view-system'};
   for(var k in views){
     document.getElementById(views[k]).style.display=(k===v?'block':'none');
     document.getElementById('tab-'+k).className=(k===v?'active':'');
@@ -369,6 +375,7 @@ function show(v){
   if(v==='newbk')csInit();
   if(v==='attend')loadAttendance();
   if(v==='system')loadSystem();
+  if(v==='products')loadProducts();
   if(v==='social')loadSocial();
 }
 // Social tab: the daily Instagram/Facebook carousels (approve / skip / edit caption), grouped by week.
@@ -435,6 +442,24 @@ function socDigest(from,to){
   fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'social_digest',from:from,to:to})}).then(function(r){return r.json()}).then(function(d){
     alert(d.sent?('Email sent to '+d.to+' ('+d.posts+' posts, '+d.pending+' waiting).'):('Not sent: '+(d.reason||d.error||'unknown')));
   });
+}
+// ---- Products / stock: staff toggle sold out / available ----
+function loadProducts(){
+  var tb=document.querySelector('#products tbody'); tb.innerHTML='<tr><td colspan="4">Cargando…</td></tr>';
+  fetch('/api/admin?view=products',{headers:hdr()}).then(function(r){return r.json()}).then(function(d){
+    tb.innerHTML=(d.products||[]).map(function(p){
+      var oos=p.stock_status==='outofstock';
+      return '<tr><td><a href="/product/'+esc(p.slug)+'/" target="_blank" rel="noopener">'+esc(p.name)+'</a></td><td>'+money(p.price_cents,p.currency)+'</td>'+
+        '<td><span class="pill" style="padding:3px 10px;border-radius:12px;font-size:12.5px;font-weight:600;background:'+(oos?'#fde8e8;color:#9b1c1c':'#e6f4ea;color:#1e6b34')+'">'+(oos?'Agotado':'Disponible')+'</span></td>'+
+        '<td><button class="btn" style="padding:7px 14px" onclick="setStock('+p.woo_id+','+(oos?'true':'false')+',this)">'+(oos?'Marcar disponible':'Marcar agotado')+'</button></td></tr>';
+    }).join('')||'<tr><td colspan="4">Sin productos</td></tr>';
+  });
+}
+function setStock(id,inStock,btn){
+  btn.disabled=true; btn.textContent='Guardando…';
+  fetch('/api/admin',{method:'POST',headers:hdr(),body:JSON.stringify({action:'stock',woo_id:id,in_stock:inStock})})
+    .then(function(r){return r.json()}).then(function(d){ if(!d.ok){alert(d.error||'Error');} loadProducts(); })
+    .catch(function(){alert('Network error');loadProducts();});
 }
 function loadSystem(){
   var dr=function(iso){return new Date(iso).toLocaleString('en-US',{timeZone:'America/Santo_Domingo',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})};
